@@ -74,6 +74,15 @@
     return (t) => { const x = clamp(t / passo, 0, n - 1.001), i = Math.floor(x); return lerp(tab[i], tab[i + 1], x - i); };
   }
 
+  // trajeto com velocidade constante e rampas curtas de partida/parada (0..1)
+  function rampa(t0, t1, t, r = 0.7) {
+    const T = t1 - t0, tau = t - t0; r = Math.min(r, T / 2); const v = 1 / (T - r);
+    if (tau <= 0) return 0; if (tau >= T) return 1;
+    if (tau < r) return v * tau * tau / (2 * r);
+    if (tau < T - r) return v * (tau - r / 2);
+    return 1 - v * (T - tau) * (T - tau) / (2 * r);
+  }
+
   function criar(musica, parte, W) {
     const dur = parte.duracao;
     const gat = parte.gatilhos || {};
@@ -515,7 +524,7 @@
         if (aldA > 0.01) for (let i = 0; i < 4; i++) {
           const dirP = i % 2 ? 1 : -1, X = 1600 + 420 * hash1(i * 3.3) + dirP * 26 * (tl - tEnc), x = sx(X, 0.4);
           if (X < 1540 || X > 2120) continue;
-          PN.pessoa(ctx, x, yMeio(X) + yOff + 12, 0.36, { tipo: 'x', cor: tint([H('#f4c8b0'), H('#c8d6f6'), H('#c9e6d4'), H('#f2c6e0')][i]), dir: dirP, andar: 1, fase: X / 30, t: S.t, alfa: aldA * win(1540, 1580, 2080, 2120, X) });
+          PN.pessoa(ctx, x, yMeio(X) + yOff + 12, 0.36, { tipo: 'x', cor: tint([H('#f4c8b0'), H('#c8d6f6'), H('#c9e6d4'), H('#f2c6e0')][i]), dir: dirP, andar: 1, fase: dirP * X / 5, t: S.t, alfa: aldA * win(1540, 1580, 2080, 2120, X) });
         }
       }
       const aPres = 0.55 + 0.45 * smooth(tReinou - 1, tReinou + 3, tl);
@@ -615,7 +624,7 @@
         const X = 2700 + i * 170 - 34 * Math.max(0, tl - tNada - 1), x = sx(X);
         if (x < -120 || x > Wd + 120) continue;
         const parada = smooth(tEnc + 2, tEnc + 4, tl);
-        AO.gazela(ctx, x, yChao(X) + yOff + 26 + i * 10, 0.8 - i * 0.05, { dir: -1, andar: 1 - parada, cabeca: parada * (0.5 + 0.5 * Math.sin(tl * 0.5 + i)), fase: X / 24, t: S.t, alfa: gzA, tint });
+        AO.gazela(ctx, x, yChao(X) + yOff + 26 + i * 10, 0.8 - i * 0.05, { dir: -1, andar: 1 - parada, cabeca: parada * (0.5 + 0.5 * Math.sin(tl * 0.5 + i)), fase: -X / 24, t: S.t, alfa: gzA, tint });
       }
       // o rio (aparece na nova manhã)
       const rio = novaCria(tl);
@@ -736,7 +745,8 @@
 
     // ================================================================ 2. O MAR
     const HZ2 = 690, UB = 0.6;                                                          // UB: a faixa do mar onde o barco flutua
-    const vel2 = curva([[tUniv[0] + 8, 0.3], [tRocha, 0.36], [tRochaAf - 3, 0.3], [tRochaAf + 1, 0.04], [tDescansa + 3, 0.04], [tCoro[2] + 2, 0.5], [tRS[1] + 1, 0.5], [tRS[1] + 4.5, 0], [dur, 0]]);
+    // o barco anda sempre no mesmo ritmo; só desacelera de leve junto à rocha e para devagar ao chegar ao porto
+    const vel2 = (t) => 0.3 - 0.12 * win(tRochaAf - 4, tRochaAf + 1, tDescansa + 1, tCoro[2] + 4, t) - 0.3 * smooth(tRS[1] - 3, tRS[1] + 4.5, t);
     const rol2 = integral((t) => (t < tUniv[0] + 8 ? 0.3 : vel2(t)), dur, 1 / 30), V2 = 140;
     const R2 = (t) => rol2(t) * V2;
     const X_ROCHA = R2(tRochaAf) + 1290, X_PIER = R2(dur) + 1010;                         // a ponta do píer fica em x≈1010 quando o barco atraca
@@ -918,9 +928,9 @@
         const corre = smooth(tRS[1] + 2.5, tCoro[3] + 1.5, tl), abr = win(tCoro[3] + 2.6, tCoro[3] + 4, tUniv[1] - 0.5, tUniv[1] + 1, tl), olha = smooth(tUniv[1], tUniv[1] + 2, tl);
         const xm = xa + 210 - 70 * corre, xf = lerp(xa + 300, xa + 40, corre), u = (x) => clamp((x - xa) / (xb + 120 - xa));
         const yF = (x) => lerp(yD - 10, yPraia - 26, u(x));
-        PN.pessoa(ctx, xm, yF(xm), 0.84, { tipo: 'mae', dir: -1, segura: 'lanterna', acesa: crep, olhar: olha, t: S.t, andar: corre * (1 - corre) * 3, fase: xm / 30, veu: true });
+        PN.pessoa(ctx, xm, yF(xm), 0.84, { tipo: 'mae', dir: -1, segura: 'lanterna', acesa: crep, olhar: olha, t: S.t, andar: clamp(corre * (1 - corre) * 3), fase: -xm / 12, veu: true });
         const acena = (1 - corre) * (0.5 + 0.5 * Math.sin(S.t * 3)) * smooth(tCoro[2] + 4, tCoro[2] + 6, tl);
-        PN.pessoa(ctx, xf, yF(xf), 0.84, { tipo: 'menina', dir: -1, andar: (corre > 0.02 && corre < 0.98) ? 1 : 0, fase: xf / 22, bracos: Math.max(acena, olha), abraco: abr, olhar: olha, t: S.t });
+        PN.pessoa(ctx, xf, yF(xf), 0.84, { tipo: 'menina', dir: -1, andar: (corre > 0.02 && corre < 0.98) ? 1 : 0, fase: -xf / 7.5, bracos: Math.max(acena, olha), abraco: abr, olhar: olha, t: S.t });
       }
     }
 
@@ -995,11 +1005,7 @@
       brilhoNoite(ctx, mesaX + 16, 770, 70, K.luzOuro, 0.8 * lamp);
       // a luz que vela pela janela (estrela) e o feixe de luar sobre a cama
       const vela = win(tAdonai - 0.5, tAdonai + 2, tAdorm, tAdorm + 2, tl), luar = noite * (0.5 + 0.5 * smooth(tCorpo - 0.5, tCorpo + 2, tl));
-      if (luar > 0.01) {
-        const gL = ctx.createLinearGradient(JX, JAN.y0 + 130, CAMA.x - 40, 1000); gL.addColorStop(0, css(H('#dfe5ff'), 0.12 * luar)); gL.addColorStop(1, css(H('#dfe5ff'), 0.02 * luar));
-        ctx.fillStyle = gL;
-        ctx.beginPath(); ctx.moveTo(JAN.x0 + 20, JAN.y0 + 120); ctx.lineTo(JAN.x1 - 20, JAN.y0 + 140); ctx.lineTo(CAMA.x + 220, 1000); ctx.lineTo(CAMA.x - 260, 980); ctx.closePath(); ctx.fill();
-      }
+      if (luar > 0.01) luzJanela(ctx, H('#dfe5ff'), 0.55 * luar);
       if (vela > 0.01) {
         brilhoNoite(ctx, JX + 40, JAN.y0 + 150, 260, K.luzOuro, 0.5 * vela);
         ctx.fillStyle = css(K.luz, vela); brilho4(ctx, JX + 40, JAN.y0 + 150 + 4 * Math.sin(S.t), 30);
@@ -1008,15 +1014,28 @@
       // o sol da manhã: retângulo de luz na parede e no chão
       if (sol > 0.01) {
         const a = sol * (0.35 + 0.45 * abre);
-        ctx.fillStyle = css(H('#ffe3b8'), 0.22 * a);
-        ctx.beginPath(); ctx.moveTo(JAN.x0, JAN.y1); ctx.lineTo(JAN.x1, JAN.y1); ctx.lineTo(JAN.x1 - 420, ALT + 20); ctx.lineTo(JAN.x0 - 820, ALT + 20); ctx.closePath(); ctx.fill();
-        brilhoRadial(ctx, JX, (JAN.y0 + JAN.y1) / 2, 700, H('#ffe3b8'), 0.3 * a);
+        luzJanela(ctx, H('#ffe3b8'), a);
+        brilhoRadial(ctx, JX, (JAN.y0 + JAN.y1) / 2, 520, H('#ffe3b8'), 0.22 * a);
       }
       ctx.restore();
       vinheta(ctx, S, 0.22);
       ctx.restore();
       clarao(ctx, S, 0.42 * smooth(tContigo + 1, tContigo + 4.5, tl), H('#ffe9c8'));       // o sol inunda o quarto e leva à cidade
       return smooth(tPert - 0.6, tPert + 0.4, tl);
+    }
+    // a luz que entra pela janela: feixe suave (volume) + a janela desenhada no chão, tudo desfocado
+    function luzJanela(ctx, cor, a) {
+      const { x0, x1, y0, y1 } = JAN;
+      const P = [[x1 - 470, 905], [x0 - 470, 905], [x0 - 900, 1065], [x1 - 900, 1065]];   // a janela projetada no chão
+      ctx.save(); ctx.globalCompositeOperation = 'screen';
+      ctx.filter = 'blur(26px)';
+      const g = ctx.createLinearGradient(x1, y0, P[2][0], P[2][1]);
+      g.addColorStop(0, css(cor, 0.34 * a)); g.addColorStop(0.55, css(cor, 0.16 * a)); g.addColorStop(1, css(cor, 0.05 * a));
+      ctx.fillStyle = g; ctx.beginPath();
+      ctx.moveTo(x0 + 30, y0 + 60); ctx.lineTo(x1 - 20, y0 + 40); ctx.lineTo(x1 - 20, y1 - 10); ctx.lineTo(P[0][0], P[0][1]); ctx.lineTo(P[3][0], P[3][1]); ctx.lineTo(P[2][0], P[2][1]); ctx.closePath(); ctx.fill();
+      ctx.filter = 'blur(10px)';
+      ctx.fillStyle = css(cor, 0.33 * a); ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
     function janela(ctx, S, dia) {
       const tl = S.tl, { x0, x1, y0, y1 } = JAN, w = x1 - x0, r = w / 2;
@@ -1084,52 +1103,61 @@
       // a menina: sentada na cama -> deita -> dorme -> acorda -> desliza até o pé da cama -> levanta -> vai à janela
       const deita = smooth(tDormir - 0.2, tDormir + 1.6, tl), acorda = smooth(tAdorm + 1.2, tAdorm + 2.8, tl);
       const deitada = deita * (1 - acorda);
-      const escorrega = smooth(tPert - 0.3, tPert + 1.2, tl), levanta = smooth(tPert + 1.0, tPert + 2.0, tl), vai = smooth(tPert + 1.8, tPert + 4.2, tl);
+      const escorrega = smooth(tPert - 0.3, tPert + 1.2, tl), levanta = smooth(tPert + 1.0, tPert + 2.0, tl), vai = rampa(tPert + 1.8, tPert + 5.4, tl);
       AO.travesseiro(ctx, CAMA.x - 230, CAMA.y - 118, 1.0);
       if (deitada > 0.01) BS.dormindo(ctx, CAMA.x - 70, CAMA.y - 92, 1.7, { dir: 1, t: S.t, alfa: deitada, cor: H('#f6c8d6'), menor: true });
       const sentA = 1 - deitada;
       if (sentA > 0.01) {
         const xc = lerp(lerp(CAMA.x - 190, CAMA.x + 260, escorrega), JX - 70, vai), yc = lerp(CAMA.y - 100, 975, levanta);
         const esp = win(tAdorm + 2.4, tAdorm + 3.4, tAdorm + 5.5, tAdorm + 7, tl);
-        PN.pessoa(ctx, xc, yc, 1.62, { tipo: 'menina', dir: 1, sentado: 1 - levanta, andar: vai > 0.02 && vai < 0.98 ? 1 : 0, fase: xc / 26, bracos: Math.max(esp, 0.9 * smooth(tPert + 4.6, tPert + 5.6, tl)), olhar: Math.max(0.5 * win(tEntrego[0], tEntrego[0] + 1, tDormir - 1, tDormir, tl), smooth(tPert + 4, tPert + 5, tl)), t: S.t, alfa: sentA });
+        PN.pessoa(ctx, xc, yc, 1.62, { tipo: 'menina', dir: 1, sentado: 1 - levanta, andar: vai > 0.02 && vai < 0.98 ? 1 : 0, fase: xc / 14.5, bracos: Math.max(esp, 0.9 * smooth(tPert + 4.6, tPert + 5.6, tl)), olhar: Math.max(0.5 * win(tEntrego[0], tEntrego[0] + 1, tDormir - 1, tDormir, tl), smooth(tPert + 4, tPert + 5, tl)), t: S.t, alfa: sentA });
       }
       if (deitada > 0.01) {
         // cobertor sobre o corpo (a colcha vem por cima)
       }
       // o pai: sentado no banquinho, abençoa com a mão na cabeça; levanta e sai; volta de manhã até a janela
       const benca = win(tEntrego[0] + 0.3, tEntrego[0] + 1.6, tDormir - 0.6, tDormir + 0.4, tl);
-      const sai = smooth(tAdonai - 0.5, tAdonai + 0.8, tl), anda1 = smooth(tAdonai + 0.8, tAdonai + 6, tl), volta = smooth(tPert + 1, tPert + 6.2, tl);
+      const sai = smooth(tAdonai - 0.5, tAdonai + 0.8, tl), anda1 = rampa(tAdonai + 0.8, tAdonai + 5.6, tl), volta = rampa(tPert + 1, tPert + 8, tl);
       let xp = lerp(CAMA.x - 290, 230, anda1), ap = 1 - smooth(tAdonai + 4.6, tAdonai + 6, tl);
       if (tl > tPert) { xp = lerp(230, JX - 230, volta); ap = smooth(tPert + 1, tPert + 2.2, tl); }
       if (ap > 0.01) {
         const sentado = tl > tPert ? 0 : smooth(tDormir + 0.8, tDormir + 2.4, tl) * (1 - sai), andando = (tl > tPert ? volta > 0.02 && volta < 0.98 : anda1 > 0.02 && anda1 < 0.98) ? 1 : 0;
         const mao = benca > 0.05 ? [lerp(40, 66, benca), lerp(-110, -200, benca)] : undefined;
-        const ombro = tl > tPert + 6 ? smooth(tPert + 6, tPert + 7, tl) : 0;
-        PN.pessoa(ctx, xp, tl > tPert ? 980 : 975, 1.62, { tipo: 'pai', dir: tl > tPert ? 1 : (anda1 > 0.02 ? -1 : 1), sentado, andar: andando, fase: xp / 30, maoAlvo: mao || (ombro > 0.05 ? [lerp(40, 120, ombro), -150] : undefined), olhar: smooth(tPert + 6, tPert + 7, tl), t: S.t, alfa: ap });
+        const ombro = tl > tPert + 8 ? smooth(tPert + 8, tPert + 9, tl) : 0;
+        PN.pessoa(ctx, xp, tl > tPert ? 980 : 975, 1.62, { tipo: 'pai', dir: tl > tPert ? 1 : (anda1 > 0.02 ? -1 : 1), sentado, andar: andando, fase: (tl > tPert ? 1 : (anda1 > 0.02 ? -1 : 1)) * xp / 23, maoAlvo: mao || (ombro > 0.05 ? [lerp(40, 120, ombro), -150] : undefined), olhar: smooth(tPert + 6, tPert + 7, tl), t: S.t, alfa: ap });
       }
       // a mãe: de pé junto à lamparina, de mãos juntas; sai; volta de manhã
-      const saiM = smooth(tAdonai + 1.5, tAdonai + 8, tl), voltaM = smooth(tPert + 2.2, tPert + 7, tl);
-      let xm = lerp(1450, 240, saiM), am = 1 - smooth(tAdonai + 6.6, tAdonai + 8, tl);
+      const saiM = rampa(tAdonai + 1.5, tAdonai + 11.5, tl), voltaM = rampa(tPert + 2.2, tPert + 9.6, tl);
+      let xm = lerp(1450, 240, saiM), am = 1 - smooth(tAdonai + 10.2, tAdonai + 11.5, tl);
       if (tl > tPert) { xm = lerp(240, JX - 420, voltaM); am = smooth(tPert + 2.2, tPert + 3.4, tl); }
       if (am > 0.01) {
         const andando = (tl > tPert ? voltaM > 0.02 && voltaM < 0.98 : saiM > 0.02 && saiM < 0.98) ? 1 : 0;
-        PN.pessoa(ctx, xm, 1000, 1.62, { tipo: 'mae', dir: tl > tPert ? 1 : (saiM > 0.02 ? -1 : -1), andar: andando, fase: xm / 30, maos: tl < tAdonai ? smooth(tEntrego[0] + 0.5, tEntrego[0] + 2, tl) : 0, olhar: smooth(tPert + 6, tPert + 7, tl), veu: true, t: S.t, alfa: am });
+        PN.pessoa(ctx, xm, 1000, 1.62, { tipo: 'mae', dir: tl > tPert ? 1 : (saiM > 0.02 ? -1 : -1), andar: andando, fase: (tl > tPert ? 1 : -1) * xm / 23, maos: tl < tAdonai ? smooth(tEntrego[0] + 0.5, tEntrego[0] + 2, tl) : 0, olhar: smooth(tPert + 6, tPert + 7, tl), veu: true, t: S.t, alfa: am });
       }
     }
 
     // ================================================================ 4. A CIDADE NO MONTE, DO TERRAÇO (manhã -> pôr do sol no mar)
     const HZ4 = 650;
-    const cam4 = curva([[tContigo, 1500], [tCoro[4] + 2, 1460], [tSolo[0], 120], [tLoIra, 0], [dur, -40]]);
+    // a família anda em velocidade constante (VF px/s no mundo); a câmera fica parada até ela chegar a XF_TELA e então a acompanha
+    const VF = 50, tF0 = tCoro[4] + 3, tF1 = tSolo[0] - 1, XF_TELA = 1150, CAM0 = 1500;
+    const velF = (t) => VF * smooth(tF0, tF0 + 1.2, t) * (1 - smooth(tF1 - 1.6, tF1, t));
+    const distF = integral(velF, dur, 1 / 30), XF0 = CAM0 + W + 260;
+    const mundoF = (t) => XF0 - distF(t);
+    const suaveMax = (a, b, k) => (a + b + Math.sqrt((a - b) * (a - b) + k * k)) / 2, suaveMin = (a, b, k) => -suaveMax(-a, -b, k);
+    const cam4 = (t) => suaveMax(suaveMin(mundoF(t) - XF_TELA, CAM0, 220), 0, 220) - 40 * smooth(tSolo[0], dur, t);
     const hora4 = curva([[tContigo, 7.0], [tCoro[6], 10], [tSoEle[2], 14], [tSolo[0], 17.3], [tSolo[1], 18.2], [tLoIra, 19.0], [dur, 20.0]]);
     const zoom4 = curva([[tContigo, 1.0], [tCoro[4] + 2, 1.0], [tSolo[1], 1.04], [tLoIra, 1.09], [dur, 1.0]]);
     const yCid = (X) => 868 - 220 * smooth(800, 2500, X) - 14 * Math.sin(X * 0.004);
+    const yTopo = (X) => lerp(HZ4 + 22, yCid(X) - 150, smooth(700, 1300, X));       // o alto do monte: as fileiras de trás ficam sempre sobre a terra
     const rC = mulberry32(5);
     const CASAS4 = [];
     for (let fila = 0; fila < 4; fila++) for (let X = 820 + fila * 40; X < 3200; X += 100 + rC() * 70) {
-      if (X > 2350 && X < 2700 && fila < 3) continue;
+      if (X > 2330 && X < 2720) continue;                                            // o pátio do templo fica livre
+      if (yCid(X) - fila * 52 + 20 < yTopo(X) + 12) continue;                         // nunca casa no ar ou sobre a água
       CASAS4.push({ X, fila, w: 90 + rC() * 80, h: 70 + rC() * 70, cup: rC() < 0.22, cor: ['#f6e8d8', '#f8ecdc', '#f3e4dc', '#f6e2d0', '#efe6dc'][Math.floor(rC() * 5)], luz: rC() });
     }
     CASAS4.sort((a, b) => b.fila - a.fila);
+    for (let i = 0; i < 9; i++) CASAS4[(i * 7 + 3) % CASAS4.length].gente = i + 1;   // quem acena do terraço (desenhado junto com a sua casa)
     const PIPAS = [[1200, 0, '#f2b9c6'], [1650, 1, '#a9c6ec'], [2050, 0, '#fbe3a8'], [2900, 1, '#c9ecd0'], [1000, 2, '#e3d0f6']];
     function mundoCidade(ctx, S) {
       const tl = S.tl, Wd = S.W, cam = cam4(tl);
@@ -1151,20 +1179,27 @@
       AO.rochedo(ctx, sxC(-260) * 1 + cam * 0.4, HZ4 + 12, 0.22, { tint });
       for (let i = 0; i < 4; i++) {
         const X = 200 + i * 260 + 14 * tl * (i % 2 ? 1 : -0.6), x = mod(X - cam * 0.45, 1500) - 300, y = HZ4 + 40 + i * 26, s = 0.32 + i * 0.07;
-        if (x > sxC(860) - 120) continue;
+        if (x > sxC(700) - 300) continue;
         AO.barco(ctx, x, y + 2 * Math.sin(S.t + i), s, { parte: 'tras', vela: 1, tint, t: S.t, dir: i % 2 ? 1 : -1 }); AO.barco(ctx, x, y + 2 * Math.sin(S.t + i), s, { parte: 'frente', tint, dir: i % 2 ? 1 : -1, faixa: H(['#f2b9c6', '#a9c6ec', '#fbe3a8', '#c9ecd0'][i]) });
       }
       // montes ao longe (à direita)
       const gl = ctx.createLinearGradient(0, 480, 0, HZ4 + 40); gl.addColorStop(0, css(tint(ml(H('#d6cdee'), S.ceu.mid, 0.4)))); gl.addColorStop(1, css(tint(ml(H('#d6cdee'), S.ceu.mid, 0.6))));
       ctx.fillStyle = gl; ctx.beginPath(); ctx.moveTo(sxC(1000) + cam * 0.25, HZ4 + 40);
-      for (let x = sxC(1000) + cam * 0.25; x <= Wd + 60; x += 10) { const X = x + cam * 0.3; ctx.lineTo(x, 560 - 50 * Math.sin(X * 0.0031) - 20 * Math.sin(X * 0.011)); }
+      { const x0m = sxC(1000) + cam * 0.25;
+        for (let x = x0m; x <= Wd + 60; x += 10) { const X = x + cam * 0.3; ctx.lineTo(x, lerp(HZ4 + 30, 560 - 50 * Math.sin(X * 0.0031) - 20 * Math.sin(X * 0.011), smooth(x0m, x0m + 420, x))); } }
       ctx.lineTo(Wd + 60, HZ4 + 40); ctx.closePath(); ctx.fill();
       // o monte da cidade
-      ctx.beginPath(); ctx.moveTo(sxC(700), HZ4 + 30);
-      for (let X = 700; X <= 3600; X += 20) ctx.lineTo(sxC(X), yCid(X) + 30 - 40 * (1 - smooth(700, 900, X)));
-      ctx.lineTo(sxC(3600), ALT); ctx.lineTo(sxC(700), ALT); ctx.closePath();
+      const costa = (c) => { c.moveTo(sxC(700) - 330, ALT); c.quadraticCurveTo(sxC(700) - 130, HZ4 + 70, sxC(640), HZ4 + 24); };
+      ctx.beginPath(); costa(ctx);
+      for (let X = 700; X <= 3600; X += 20) ctx.lineTo(sxC(X), yTopo(X));
+      ctx.lineTo(sxC(3600), ALT); ctx.closePath();
       const gm = ctx.createLinearGradient(0, 640, 0, 960); gm.addColorStop(0, css(tint(H('#e6dcc6')))); gm.addColorStop(1, css(tint(H('#d8d9c4'))));
       ctx.fillStyle = gm; ctx.fill();
+      // a praia e a espuma ao longo da costa
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.strokeStyle = css(tint(H('#f2e2c4'))); ctx.lineWidth = 16; ctx.beginPath(); costa(ctx); ctx.stroke();
+      ctx.strokeStyle = css(K.luz, 0.55); ctx.lineWidth = 3; ctx.translate(-12, 2); ctx.beginPath(); costa(ctx); ctx.stroke();
+      ctx.restore();
       // muralha ao pé do monte
       const yMur = (X) => yCid(X) + 40;
       ctx.fillStyle = css(tint(H('#eadccc'))); ctx.beginPath(); ctx.moveTo(sxC(900), yMur(900) + 60);
@@ -1174,20 +1209,25 @@
       for (let X = 900; X <= 3400; X += 34) ctx.fillRect(sxC(X), yMur(X) - 44, 18, 16);
       ctx.strokeStyle = css(tint(H('#d6c6bc')), 0.7); ctx.lineWidth = 1.5;
       for (let X = 920; X <= 3400; X += 60) { ctx.beginPath(); ctx.moveTo(sxC(X), yMur(X) - 20); ctx.lineTo(sxC(X), yMur(X) + 10); ctx.stroke(); }
+      // o templo no alto, atrás das casas, sobre um pátio de pedra
+      { const x = sxC(2525), yb = yTopo(2525) + 6;
+        if (x > -400 && x < Wd + 400) {
+          ctx.fillStyle = css(tint(H('#e9dccb'))); ctx.beginPath(); ctx.roundRect(x - 190, yb - 10, 380, 40, 6); ctx.fill();
+          ctx.fillStyle = css(tint(H('#d9c8b6')), 0.7); ctx.fillRect(x - 190, yb + 18, 380, 6);
+          PN.templo(ctx, x, yb - 8, 0.62, { t: S.t, brilho: 0.3 + 0.4 * crep, noite: S.noite });
+        } }
       // casas em fileiras, cúpulas, torre, o edifício do alto, ciprestes e palmeiras
       for (const c of CASAS4) {
         const x = sxC(c.X); if (x < -160 || x > Wd + 160) continue;
         const y = yCid(c.X) - c.fila * 52 + 20, s = 0.62 - c.fila * 0.07;
         AO.casinha(ctx, x, y, s, { w: c.w, h: c.h, cupula: c.cup, luz: crep * smooth(c.luz * 0.6, c.luz * 0.6 + 0.4, smooth(tSolo[0] - 2, tSolo[1] + 6, tl)), tint, cor: H(c.cor) });
+        if (c.gente && !c.cup) {
+          const i = c.gente - 1;
+          PN.pessoa(ctx, x - 10, y - c.h * s - 4, 0.2 * (1 - c.fila * 0.1), { tipo: 'x', cor: tint([H('#f4c8b0'), H('#c8d6f6'), H('#c9e6d4'), H('#f2c6e0'), H('#d9ccf2')][i % 5]), dir: i % 2 ? 1 : -1, bracos: 0.5 + 0.5 * Math.sin(S.t * 2 + i), t: S.t });
+        }
         if (c.fila === 0 && hash1(c.X) < 0.35) PN.cipreste(ctx, x + c.w * s * 0.55, y + 2, 0.5);
       }
-      { const x = sxC(2520); if (x > -300 && x < Wd + 300) PN.templo(ctx, x, yCid(2520) - 150, 0.62, { t: S.t, brilho: 0.3 + 0.4 * crep, noite: S.noite }); }
-      // pessoas nos terraços acenando, pipas
-      for (let i = 0; i < 9; i++) {
-        const c = CASAS4[(i * 7 + 3) % CASAS4.length], x = sxC(c.X); if (x < -60 || x > Wd + 60) continue;
-        const s = 0.62 - c.fila * 0.07, y = yCid(c.X) - c.fila * 52 + 20 - c.h * s - 6;
-        PN.pessoa(ctx, x - 10, y, 0.26 * (1 - c.fila * 0.08) * 1.6, { tipo: 'x', cor: tint([H('#f4c8b0'), H('#c8d6f6'), H('#c9e6d4'), H('#f2c6e0'), H('#d9ccf2')][i % 5]), dir: i % 2 ? 1 : -1, bracos: 0.5 + 0.5 * Math.sin(S.t * 2 + i), t: S.t });
-      }
+      // pipas
       for (const [X, k, cor] of PIPAS) {
         const x = sxC(X), y0 = yCid(X) - 120;
         if (x < -100 || x > Wd + 100) continue;
@@ -1198,7 +1238,7 @@
       // o terraço da família (primeiro plano): parapeito, vasos, varal, parreira
       terraco(ctx, S, cam, tint, crep);
       vagalumes(ctx, S, smooth(tLoIra - 4, tLoIra + 2, tl), 0, Wd, 720, 900);
-      clarao(ctx, S, 0.2 * pulsos([tCriada[1] + 0.5, tCriada[2] + 0.5], 0.6, 3, tl));
+      clarao(ctx, S, 0.07 * pulsos([tCriada[1] + 0.5, tCriada[2] + 0.5], 0.6, 3, tl));
       ctx.restore();
       graduar(ctx, S, H('#ffd9c2'), 0.25 * smooth(16, 18.5, S.hora));
       graduar(ctx, S, H('#b4b0e0'), 0.25 * S.noite);
@@ -1235,10 +1275,8 @@
       }
     }
     function familiaTerraco(ctx, S, cam, tint) {
-      const tl = S.tl, ent = smooth(tCoro[4] + 4, tCoro[4] + 9, tl), para = smooth(tSolo[0] - 6, tSolo[0], tl);
-      const xBase = lerp(S.W + 200, 1000, ent);                                    // entram pela direita e passam a acompanhar a câmera
-      const anda = (ent > 0.02 && ent < 0.98) || (para < 0.98 && tl > tCoro[4] + 9) ? 1 : 0;
-      const fase = (cam4(tl) * -1 + xBase) / 28 + tl * 2.6 * (1 - para);
+      const tl = S.tl, xBase = mundoF(tl) - cam;                                // entram pela direita, sempre no mesmo passo
+      const anda = clamp(velF(tl) / VF * 1.4), fase = -mundoF(tl) / 17.5;
       const lo = smooth(tLoIra - 0.3, tLoIra + 1.2, tl), olha = Math.max(smooth(tSolo[1], tSolo[1] + 2, tl), 0.3 * pulsos([tCoro[5], tCoro[6], tCoro[7]], 1, 4, tl));
       const abr = smooth(tLoIra + 3, tLoIra + 5, tl);
       const y = 920;
