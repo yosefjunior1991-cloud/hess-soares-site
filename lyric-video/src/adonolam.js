@@ -313,8 +313,8 @@
     function ondaBase(hz, u) { return hz + (ALT + 40 - hz) * Math.pow(u, 1.5); }
     function ondaY(S, hz, u, x, amp, cam) {
       const yb = ondaBase(hz, u), A = (1.5 + 14 * u) * (1 + 6.5 * amp), par = 0.15 + 0.85 * u, X = x + cam * par;
-      const L = 140 + 560 * u, w = 1.1 + 0.5 * amp;
-      return yb - A * (0.62 * Math.sin(X * TAU / L - S.t * w + u * 9) + 0.28 * Math.sin(X * TAU / (L * 0.47) + S.t * w * 1.3 + u * 4) + 0.1 * Math.sin(X * TAU / (L * 0.23) - S.t * w * 2 + u));
+      const L = 140 + 560 * u, f = S.fOnda === undefined ? S.t * (1.1 + 0.5 * amp) : S.fOnda;   // fase integrada: nunca tempo × velocidade variável
+      return yb - A * (0.62 * Math.sin(X * TAU / L - f + u * 9) + 0.28 * Math.sin(X * TAU / (L * 0.47) + f * 1.3 + u * 4) + 0.1 * Math.sin(X * TAU / (L * 0.23) - f * 2 + u));
     }
     function mar(ctx, S, hz, o) {
       const amp = o.amp || 0, cam = o.cam || 0, Wd = S.W;
@@ -408,9 +408,10 @@
       .map(([X, tipo, s], i) => ({ X, tipo, s, t0: tReinavas + 0.5 + hash1(i * 2.9) * 5 }));
     const ARVM = Array.from({ length: 16 }, (_, i) => ({ X: 1150 + i * 260 + hash1(i * 4.4) * 120, tipo: i % 3 === 0 ? 'c' : 'o', s: 0.36 + hash1(i) * 0.1, t0: tReinavas + hash1(i * 6.1) * 5 }));
 
+    const faseTerra = integral((t) => 1.1 + 0.5 * (0.08 + 0.5 * storm1(t)), dur, 1 / 30);
     function mundoTerra(ctx, S) {
       const tl = S.tl, vz = vazioEm(tl), cam = cam1(tl), Wd = S.W, tilt = tilt1(tl);
-      S.hora = hora1(tl); S.storm = storm1(tl);
+      S.hora = hora1(tl); S.storm = storm1(tl); S.fOnda = faseTerra(tl);
       S.ceu = ceuDe(S, S.hora, VAZIO, vz); S.noite = Math.max(noiteF(S.hora), vz);
       const tint = tintDe(S, 1), tintL = tintDe(S, 0.6);
       const sx = (X, par) => X - cam * par;
@@ -755,11 +756,14 @@
     const zoom2 = curva([[tCoro[2], 1], [tRS[1] + 4, 1.06], [tUniv[1] - 1, 1.06], [tUniv[1] + 6, 1.0], [tUniv[1] + 9.5, 1.0], [tEntrego[0] + 0.6, 4.2]]);
     const RAIOS = [tRedentor + 1.6, tRocha, tRocha + 4.4, tMeuDeus - 2.2, tRochaAf - 3];
     const PAI_X0 = 800;
+    const ampMar = (t) => 0.12 + 0.88 * storm2(t) * (1 - 0.6 * smooth(tRochaAf - 1, tRochaAf + 2, t) * (1 - smooth(tMaos, tMaos + 1, t)));
+    const faseMar = integral((t) => 1.1 + 0.5 * ampMar(t), dur, 1 / 30);           // ondas e nuvens: posição = integral da velocidade
+    const nuvMar = integral((t) => 1 + 2 * storm2(t), dur, 1 / 30);
 
     function mundoMar(ctx, S) {
       const tl = S.tl, Wd = S.W, rol = R2(tl);
       S.vazio = 0; S.hora = hora2(tl); S.storm = storm2(tl); S.ceu = ceuDe(S, S.hora); S.noite = noiteF(S.hora);
-      const tint = tintDe(S, 1), amp = 0.12 + 0.88 * S.storm * (1 - 0.6 * smooth(tRochaAf - 1, tRochaAf + 2, tl) * (1 - smooth(tMaos, tMaos + 1, tl)));
+      const tint = tintDe(S, 1), amp = ampMar(tl); S.fOnda = faseMar(tl);
       const z = zoom2(tl), zx = 1598, zy = 660;
       ctx.save(); ctx.translate(zx, zy); ctx.scale(z, z); ctx.translate(-zx, -zy);
       ceuFundo(ctx, S, HZ2);
@@ -775,7 +779,7 @@
         ctx.restore();
       }
       corpoCeleste(ctx, S, HZ2);
-      nuvens(ctx, S, tl * (1 + 2 * S.storm), 560);
+      nuvens(ctx, S, nuvMar(tl), 560);
       // nuvens de tempestade (camadas escuras e baixas) que se abrem
       const nt = S.storm;
       if (nt > 0.02) {
@@ -1103,14 +1107,14 @@
       // a menina: sentada na cama -> deita -> dorme -> acorda -> desliza até o pé da cama -> levanta -> vai à janela
       const deita = smooth(tDormir - 0.2, tDormir + 1.6, tl), acorda = smooth(tAdorm + 1.2, tAdorm + 2.8, tl);
       const deitada = deita * (1 - acorda);
-      const escorrega = smooth(tPert - 0.3, tPert + 1.2, tl), levanta = smooth(tPert + 1.0, tPert + 2.0, tl), vai = rampa(tPert + 1.8, tPert + 5.4, tl);
+      const pula = clamp((tl - tPert - 0.2) / 0.9), levanta = ease.inOutCubic(pula), vai = rampa(tPert + 1.3, tPert + 5.6, tl);   // pula da beira da cama e anda até a janela
       AO.travesseiro(ctx, CAMA.x - 230, CAMA.y - 118, 1.0);
       if (deitada > 0.01) BS.dormindo(ctx, CAMA.x - 70, CAMA.y - 92, 1.7, { dir: 1, t: S.t, alfa: deitada, cor: H('#f6c8d6'), menor: true });
       const sentA = 1 - deitada;
       if (sentA > 0.01) {
-        const xc = lerp(lerp(CAMA.x - 190, CAMA.x + 260, escorrega), JX - 70, vai), yc = lerp(CAMA.y - 100, 975, levanta);
+        const xc = lerp(lerp(CAMA.x - 190, CAMA.x - 120, levanta), JX - 70, vai), yc = lerp(CAMA.y - 100, 975, pula * pula) - 18 * Math.sin(Math.PI * pula);
         const esp = win(tAdorm + 2.4, tAdorm + 3.4, tAdorm + 5.5, tAdorm + 7, tl);
-        PN.pessoa(ctx, xc, yc, 1.62, { tipo: 'menina', dir: 1, sentado: 1 - levanta, andar: vai > 0.02 && vai < 0.98 ? 1 : 0, fase: xc / 14.5, bracos: Math.max(esp, 0.9 * smooth(tPert + 4.6, tPert + 5.6, tl)), olhar: Math.max(0.5 * win(tEntrego[0], tEntrego[0] + 1, tDormir - 1, tDormir, tl), smooth(tPert + 4, tPert + 5, tl)), t: S.t, alfa: sentA });
+        PN.pessoa(ctx, xc, yc, 1.62, { tipo: 'menina', dir: 1, sentado: 1 - smooth(0.4, 0.95, pula), andar: vai > 0.02 && vai < 0.98 ? 1 : 0, fase: xc / 14.5, bracos: Math.max(esp, 0.9 * smooth(tPert + 5.8, tPert + 6.8, tl)), olhar: Math.max(0.5 * win(tEntrego[0], tEntrego[0] + 1, tDormir - 1, tDormir, tl), smooth(tPert + 5.2, tPert + 6.2, tl)), t: S.t, alfa: sentA });
       }
       if (deitada > 0.01) {
         // cobertor sobre o corpo (a colcha vem por cima)
@@ -1296,7 +1300,7 @@
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.drawImage(off, 0, 0); ctx.restore();
       return tom;
     }
-    const MUNDOS = [mundoTerra, mundoMar, mundoCasa, mundoCidade];
+    const MUNDOS = [mundoTerra, mundoMar, mundoCasa, mundoCidade].map((m) => (ctx, S) => { S.fOnda = undefined; const r = m(ctx, S); S.fOnda = undefined; return r; });
     function desenhar(ctx, S) {
       const tl = S.tl, a2 = A2(tl), a3 = A3(tl), a4 = A4(tl);
       const pesos = [1 - a2, a2 * (1 - a3), a3 * (1 - a4), a4];
