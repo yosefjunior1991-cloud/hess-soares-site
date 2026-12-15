@@ -100,9 +100,11 @@
     aberturas = partes.map((p, i) => {
       const el = document.createElement('div'); el.className = 'abertura';
       quadro.insertBefore(el, document.getElementById('hud'));
-      const t0 = i ? 0.9 : 0.4;
-      const saida = clamp(p.primeiraLinha - p.inicio - t0 - 1.5, 6, 11.6);
-      return Abertura.criar(el, p, cfgUI, { inicio: p.inicio, t0, saida, dur: t0 + saida + 1.4 });
+      // se a letra começa cedo (antes de 8 s), a abertura já está inteira no primeiro quadro e termina de sair antes da primeira linha
+      const pl = p.primeiraLinha - p.inicio, imediata = pl < 8;
+      const t0 = imediata ? 0 : (i ? 0.9 : 0.4);
+      const saida = imediata ? Math.max(1.2, pl - 1.5) : clamp(pl - t0 - 1.5, 6, 11.6);
+      return Abertura.criar(el, p, cfgUI, { inicio: p.inicio, t0, saida, dur: t0 + saida + 1.4, imediata });
     });
     const ab = { '--ab-cor': '#3b3542', '--ab-sombra': 'rgba(255,248,238,.75)', '--ab-he1': '#b9486c', '--ab-he2': '#cf7b3d', '--ab-he3': '#2f8d86', '--ab-he-sombra': 'rgba(255,250,240,.8)',
       '--ab-tr': '#2f7f80', '--ab-tr-sombra': 'rgba(255,250,240,.85)', '--ab-tr-sombra2': 'rgba(255,250,240,.6)',

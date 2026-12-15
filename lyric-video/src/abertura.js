@@ -20,6 +20,7 @@
     const t0 = opc.t0 === undefined ? T0 : opc.t0;
     const saida = opc.saida === undefined ? SAIDA : opc.saida;
     const dur = opc.dur === undefined ? DUR : opc.dur;
+    const imediata = !!opc.imediata;                // música que começa cedo: tudo já na tela no primeiro quadro, sem entrada
     const letras = [...musica.titulo.toUpperCase()].map((c) => `<span class="ab-l">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
     raiz.innerHTML = `
       <div class="ab-bloco">
@@ -43,15 +44,27 @@
     ].filter((i) => i.el);
 
     // 0..1: quanto a abertura está "no ar" (o véu atrás do título e a cor do texto seguem isto)
-    const peso = (t) => { const tl = t - inicio; return smooth(t0 + 0.3, t0 + 2.2, tl) * (1 - smooth(t0 + saida, t0 + saida + 0.8, tl)); };
+    const peso = (t) => { const tl = t - inicio; return (imediata ? 1 : smooth(t0 + 0.3, t0 + 2.2, tl)) * (1 - smooth(t0 + saida, t0 + saida + 0.8, tl)); };
+
+    // título longo: reduz a fonte para caber com folga na largura do quadro (medido com as fontes já carregadas)
+    let ajustado = false;
+    function ajustarTitulo() {
+      const tt = q('.ab-titulo'); if (!tt) { ajustado = true; return; }
+      const larg = raiz.getBoundingClientRect().width, w = tt.scrollWidth;
+      if (larg > 0 && w > 0) {
+        if (w > larg * 0.8) { const fs = parseFloat(getComputedStyle(tt).fontSize); tt.style.fontSize = (fs * larg * 0.8 / w).toFixed(2) + 'px'; }
+        ajustado = true;
+      }
+    }
 
     function atualizar(t) {
       const tl = t - inicio;
       if (tl > dur || tl < (opc.inicio === undefined ? -1 : t0 - 0.05)) { raiz.style.visibility = 'hidden'; return; }
       raiz.style.visibility = 'visible';
+      if (!ajustado) ajustarTitulo();
       const r = tl - t0;
       for (const it of itens) {
-        const d = r - it.ini;
+        const d = imediata ? 99 : r - it.ini;
         const p = mola(d, 2.3, 0.68);
         const a = clamp(d / 0.4);
         const x = clamp((r - saida - it.ordem) / 0.6);

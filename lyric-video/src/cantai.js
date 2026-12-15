@@ -374,61 +374,65 @@
     const X_PORTA = X_L - 1080;
     const hora = curva([[0, 5.7], [tAnda0, 6.6], [tFonte, 8.4], [tNovo[0], 11.2], [tTamb, 14.6], [tFieis, 17.3], [tLabios, 18.4], [tNome, 20.2], [tLeitos, 22.6],
       [tNunca, 28.4], [tFlorescer, 29.7], [tConhecer, 30.8], [tShiru[3], 31.6], [tHalelu[4], 33], [dur, 34.2]]);
-    const yG = (X) => 905 + 12 * Math.sin(X * 0.0021) + 6 * Math.sin(X * 0.0057);
+    const yG = (X) => 940 + 12 * Math.sin(X * 0.0021) + 6 * Math.sin(X * 0.0057);
     const batida = (t, ph, k) => Math.pow(Math.max(0, Math.sin(t * TAU * 1.05 + (ph || 0))), k || 8);   // o compasso dos tamborins
 
     // ---------------------------------------------------------------- pessoas que dançam, tocam e cantam
+    // Escala única das pessoas (a porta de uma casa é um pouco mais alta que um adulto). Ninguém gira: quem dança pula no
+    // compasso e, de tempos em tempos, vira de lado de uma vez (as figuras são planas).
+    const PS = 0.64, CASA = 1.35;
     const TUN = ['#f4c8b0', '#f9e1a0', '#c8d6f6', '#c9e6d4', '#f2c6e0', '#d9ccf2', '#f7d9b0', '#bfe3ea'].map(H);
+    const passo = (X, s, crianca) => X / ((crianca ? 28 : 44) * s / Math.PI);           // fase do passo ligada ao chão (pés não deslizam)
     function dancante(ctx, S, x, y, s, o) {
-      const t = S.t, ph = o.ph || 0, en = o.en === undefined ? 1 : o.en;
-      const giro = (o.giro || 0) * en, dir0 = o.dir || 1;
-      let dir = dir0 * Math.cos(giro); if (Math.abs(dir) < 0.12) dir = 0.12 * (dir < 0 ? -1 : 1);
-      const pulo = en * (o.pula === undefined ? 1 : o.pula) * Math.abs(Math.sin(t * Math.PI * 1.05 + ph)) * 10 * s;
+      const t = S.t, ph = o.ph || 0, en = o.en === undefined ? 1 : o.en, dir0 = o.dir || 1;
+      let dir = dir0;
+      if (o.vira && en > 0.5 && Math.floor((t + ph * 1.3) / o.vira) % 2) dir = -dir0;
+      const pulo = en * (o.pula === undefined ? 1 : o.pula) * Math.abs(Math.sin(t * Math.PI * 1.05 + ph)) * 12 * s;
       const crianca = o.tipo === 'menina' || o.tipo === 'menino';
-      const tamb = o.tamb ? en : 0, mao = tamb > 0.02 ? [crianca ? 26 : 40, (crianca ? -140 : -215) + 10 * Math.sin(t * 2 + ph)] : undefined;
-      PN.pessoa(ctx, x, y - pulo, s, { tipo: o.tipo || 'x', cor: o.cor, veu: o.veu, dir, bracos: o.bracos === undefined ? en * (0.45 + 0.45 * Math.sin(t * 2.1 + ph)) : o.bracos, olhar: o.olhar || 0.3 * en, maoAlvo: mao, inclina: 0.06 * en * Math.sin(t * 2.1 + ph), t, alfa: o.alfa });
-      if (tamb > 0.02) CN.tamborim(ctx, x + dir * mao[0] * s, y - pulo + mao[1] * s, s * 0.9, { t, bate: batida(t, ph) * tamb, rot: 0.2 * Math.sin(t * 2 + ph), cor: o.cor ? aj(o.cor, -0.1) : undefined, tint: o.tint });
+      const tamb = o.tamb ? en : 0, mao = tamb > 0.02 ? [crianca ? 26 : 40, (crianca ? -140 : -215) + 6 * Math.sin(t * 1.4 + ph)] : undefined;
+      PN.pessoa(ctx, x, y - pulo, s, { tipo: o.tipo || 'x', cor: o.cor, veu: o.veu, manto: o.manto, dir, bracos: o.bracos === undefined ? en * (0.45 + 0.4 * Math.sin(t * 1.6 + ph)) : o.bracos, olhar: o.olhar || 0.3 * en, maoAlvo: mao, inclina: 0.04 * en * Math.sin(t * 1.6 + ph), t, alfa: o.alfa });
+      if (tamb > 0.02) CN.tamborim(ctx, x + dir * mao[0] * s, y - pulo + mao[1] * s, s * 0.9, { t, bate: batida(t, ph) * tamb, rot: 0.12 * Math.sin(t * 1.4 + ph), cor: o.cor ? aj(o.cor, -0.1) : undefined, tint: o.tint });
     }
-    // músico sentado: 'harpa' | 'flauta' | 'tambor'; as notas de luz sobem do instrumento (nunca do corpo)
+    // músico sentado: 'harpa' | 'flauta' | 'tambor'; as notas de luz sobem devagar do instrumento (nunca do corpo)
     function musico(ctx, S, x, y, s, o) {
       const t = S.t, toca = o.toca || 0, dir = o.dir || 1, crianca = o.tipo === 'menina' || o.tipo === 'menino';
       const k = crianca ? 0.62 : 1;
       let mao, maoT, ix, iy;
-      if (o.inst === 'harpa') { mao = [52 * k, -96 * k + 4 * Math.sin(t * 6) * toca]; maoT = [30 * k, -110 * k]; ix = 40 * k; iy = -56 * k; }
+      if (o.inst === 'harpa') { mao = [52 * k, -96 * k + 2 * Math.sin(t * 3) * toca]; maoT = [30 * k, -110 * k]; ix = 40 * k; iy = -56 * k; }
       else if (o.inst === 'flauta') { mao = [58 * k, -128 * k]; maoT = [42 * k, -134 * k]; ix = 30 * k; iy = -150 * k; }
-      else { mao = [44 * k, -112 * k + 8 * batida(t, o.ph) * toca]; maoT = [26 * k, -96 * k]; ix = 44 * k; iy = -96 * k; }
-      PN.pessoa(ctx, x, y, s, { tipo: o.tipo || 'x', cor: o.cor, veu: o.veu, dir, sentado: o.sentado === undefined ? 1 : o.sentado, maoAlvo: mao, maoAlvoTras: maoT, inclina: 0.05 * toca * Math.sin(t * 1.6 + (o.ph || 0)), olhar: o.olhar || 0, t, alfa: o.alfa });
+      else { mao = [44 * k, -112 * k + 6 * batida(t, o.ph) * toca]; maoT = [26 * k, -96 * k]; ix = 44 * k; iy = -96 * k; }
+      PN.pessoa(ctx, x, y, s, { tipo: o.tipo || 'x', cor: o.cor, veu: o.veu, dir, sentado: o.sentado === undefined ? 1 : o.sentado, maoAlvo: mao, maoAlvoTras: maoT, inclina: 0.04 * toca * Math.sin(t * 1.2 + (o.ph || 0)), olhar: o.olhar || 0, t, alfa: o.alfa });
       const px = x + dir * ix * s, py = y + iy * s;
       if (o.inst === 'harpa') CN.harpa(ctx, px, py + 54 * s * k, s * 0.8 * k, { t, toca, tint: o.tint });
       else if (o.inst === 'flauta') CN.flauta(ctx, px - dir * 6 * s, py + 22 * s * k, s * k * (dir > 0 ? 1 : -1), o.tint);
       else CN.tamborim(ctx, px, py, s * 0.9 * k, { t, bate: batida(t, o.ph) * toca, rot: dir * 1.2, tint: o.tint });
-      if (toca > 0.05 && o.notas !== false) notasSobem(ctx, S, px, py - 40 * s, toca, (o.ph || 0) * 7 + x * 0.01, o.nNotas || 3);
+      if (toca > 0.05 && o.notas !== false && o.inst !== 'tambor') notasSobem(ctx, S, px, py - 30 * s, toca, (o.ph || 0) * 7 + 3, o.nNotas || 2);
     }
     const COR_NOTA = ['#f6b8c4', '#fbd9a6', '#c4ebcb', '#b9d6f6', '#d3c4f2'].map(H);
     function notasSobem(ctx, S, x, y, a, sem, n) {
       for (let i = 0; i < n; i++) {
-        const u = mod(S.t * 0.32 + i / n + hash1(sem + i) * 0.3, 1), aa = a * Math.sin(Math.PI * u);
-        CN.nota(ctx, x + 40 * Math.sin(u * 5 + i * 2 + sem) + i * 6, y - u * 230, 0.9, COR_NOTA[mod(i + Math.floor(sem), 5)], aa * 0.85, 0.3 * Math.sin(u * 4 + i), mod(i + Math.floor(sem), 3) === 0);
+        const u = mod(S.t * 0.11 + i / n + hash1(sem + i) * 0.2, 1), aa = a * Math.sin(Math.PI * u);
+        CN.nota(ctx, x + 14 * Math.sin(u * TAU + i * 2) + i * 10, y - u * 170, 0.8, COR_NOTA[mod(i + Math.floor(sem), 5)], aa * 0.8, 0, mod(i + Math.floor(sem), 3) === 0);
       }
     }
-    // luz que desce do alto sobre alguém (os humildes revestidos) e a túnica que clareia
+    // luz que desce do alto sobre alguém (os humildes revestidos)
     function revestir(ctx, S, x, y, a, alto) {
       if (a < 0.01) return;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       feixe(ctx, x + 40, -80, x, y - (alto || 120), 30, 110, 0.2 * a);
-      brilhoRadial(ctx, x, y - (alto || 120) * 0.55, 170, K.luzOuro, 0.32 * a);
-      for (let i = 0; i < 7; i++) { const u = mod(S.t * 0.4 + i / 7, 1); ctx.fillStyle = css(K.luz, 0.7 * a * Math.sin(Math.PI * u)); brilho4(ctx, x + 70 * Math.sin(i * 2.3 + S.t * 0.5), y - (alto || 120) * 1.4 + u * (alto || 120), 5 + 3 * (i % 2)); }
+      brilhoRadial(ctx, x, y - (alto || 120) * 0.55, 150, K.luzOuro, 0.3 * a);
+      for (let i = 0; i < 7; i++) { const u = mod(S.t * 0.25 + i / 7, 1); ctx.fillStyle = css(K.luz, 0.7 * a * Math.sin(Math.PI * u)); brilho4(ctx, x + 60 * Math.sin(i * 2.3), y - (alto || 120) * 1.4 + u * (alto || 120), 5 + 3 * (i % 2)); }
       ctx.restore();
     }
 
     // ---------------------------------------------------------------- a pomba e a fita do cântico
     const tVoo = tShiru[0], tSobeCoroa = tHalelu[4];
+    const POUSO = { x: 1085, y: yG(X_A) - 184 * CASA - 2 };
     function pombaTela(t) {                                                             // posição da pomba na tela
-      const pousada = { x: 1104, y: 700 };
       const lider = { x: 1290 + 70 * Math.sin(t * 0.37), y: 690 + 28 * Math.sin(t * 0.71) };
       const an = (t - tVoo) * 0.9, roda = { x: 960 + 300 * Math.cos(an), y: 640 + 70 * Math.sin(an) };
       const ac = (t - tSobeCoroa) * 1.1, coroa = { x: 960 + 170 * Math.cos(ac), y: CORY - 10 + 46 * Math.sin(ac) };
-      let p = pousada;
+      let p = POUSO;
       const k1 = smooth(tVoo, tVoo + 2.2, t), k2 = smooth(tAnda0 - 2, tAnda0 + 7, t), k3 = smooth(tSobeCoroa - 1, tSobeCoroa + 5, t);
       p = { x: lerp(p.x, roda.x, k1), y: lerp(p.y, roda.y, k1) - 60 * Math.sin(Math.PI * k1) };
       p = { x: lerp(p.x, lider.x, k2), y: lerp(p.y, lider.y, k2) };
@@ -454,17 +458,18 @@
       }
       ctx.globalCompositeOperation = 'lighter';
       for (let k = 0; k < pts.length - 1; k += 2) {
-        const u = k / (n - 1); ctx.fillStyle = css(K.luz, (0.35 + 0.4 * noite) * (1 - u) * ida * (0.5 + 0.5 * Math.sin(S.t * 6 + k)));
-        brilho4(ctx, pts[k][0] + 10 * Math.sin(k + S.t), pts[k][1] + 14 * Math.cos(k * 1.3 + S.t), 3 + 3 * hash1(k));
+        const u = k / (n - 1); ctx.fillStyle = css(K.luz, (0.35 + 0.4 * noite) * (1 - u) * ida * (0.6 + 0.4 * Math.sin(S.t * 2 + k)));
+        brilho4(ctx, pts[k][0] + 6 * Math.sin(k), pts[k][1] + 8 * Math.cos(k * 1.3), 3 + 3 * hash1(k));
       }
       brilhoRadial(ctx, pts[0][0], pts[0][1], 70, K.luzOuro, (0.18 + 0.3 * noite) * ida);
       ctx.restore();
     }
     function pombaGuia(ctx, S, tl) {
-      const p = pombaTela(tl), p2 = pombaTela(tl + 0.05), voa = smooth(tVoo - 0.1, tVoo + 0.4, tl);
-      const dir = p2.x >= p.x - 0.5 ? 1 : -1;
-      if (voa < 0.5) { pomba(ctx, S, p.x, p.y, 0.62, 0, 0, -1); return; }
-      pomba(ctx, S, p.x, p.y, 0.62, 3, 0.1 * Math.sin(S.t), dir);
+      const voa = smooth(tVoo - 0.1, tVoo + 0.4, tl), p = pombaTela(tl);
+      if (voa < 0.5) { G.Personagens.pomba(ctx, S, p.x, p.y, 0.6, { bate: -0.35 + 0.05 * Math.sin(S.t * 1.3), dir: -1 }); return; }   // pousada: asas recolhidas
+      // o sentido vem do movimento no mundo (tela + câmera): a pomba nunca voa de ré
+      const q = pombaTela(tl + 0.15), dxMundo = (q.x + cam(tl + 0.15)) - (p.x + cam(tl));
+      pomba(ctx, S, p.x, p.y, 0.6, 3, 0.08 * Math.sin(S.t), dxMundo >= 0 ? 1 : -1);
     }
 
     // ---------------------------------------------------------------- paisagem contínua (paralaxe)
@@ -500,90 +505,96 @@
     }
     const visivel = (x, m) => x > -(m || 600) && x < W + (m || 600);
 
+    // Cada lugar desenha em duas passadas: k = 0 o cenário (casas, árvores, água, muros) e k = 1 as pessoas e os bichos.
+    // Todas as passadas de cenário vêm antes de todas as de pessoas, então ninguém fica atrás de uma casa ou árvore do
+    // lugar vizinho.
+
+    const tetoY = (X, h) => yG(X) - (h + 9) * CASA;                                       // topo do parapeito de PN.casa
+    const cabY = (sent) => lerp(-202, -136, sent);                                        // altura da cabeça (adulto), local
+
     // ---------------------------------------------------------------- A. o terraço ao amanhecer: a menina com a harpa
-    function lugarA(ctx, S, c, tint, tl) {
+    const CASAS_A = [[-370, 220, 160, false, '#f3e4dc'], [330, 230, 150, true, '#f6e2d0'], [0, 280, 175, false, '#f8ecdc']];
+    function lugarA(ctx, S, c, tint, tl, k) {
       const x0 = X_A - c; if (!visivel(x0, 1300)) return;
-      PN.palmeira(ctx, x0 - 560, yG(X_A - 560), 1.2, { t: S.t });
-      PN.oliveira(ctx, x0 + 520, yG(X_A + 520), 1.25, { t: S.t });
-      AO.casinha(ctx, x0 - 330, yG(X_A - 330), 0.92, { w: 230, h: 170, tint, cor: H('#f3e4dc'), luz: S.noite });
-      AO.casinha(ctx, x0 + 330, yG(X_A + 330), 0.92, { w: 240, h: 160, cupula: true, tint, cor: H('#f6e2d0'), luz: S.noite });
-      AO.casinha(ctx, x0, yG(X_A), 1.0, { w: 300, h: 200, tint, cor: H('#f8ecdc'), luz: S.noite * 0.8 });
-      const yr = yG(X_A) - 200;                                                        // o terraço da casa do meio
-      ctx.fillStyle = css(tint(H('#efe2d2'))); ctx.fillRect(x0 - 150, yr - 16, 300, 16);
-      // vizinhos que sobem aos terraços e acenam
-      const viz = [[x0 - 390, yG(X_A - 330) - 170 * 0.92, 'mae', 0], [x0 - 280, yG(X_A - 330) - 170 * 0.92, 'menino', 0.6], [x0 + 300, yG(X_A + 330) - 160 * 0.92, 'pai', 1.2], [x0 + 400, yG(X_A + 330) - 160 * 0.92, 'menina', 1.9]];
+      if (k === 0) {
+        PN.palmeira(ctx, x0 - 640, yG(X_A - 640), 1.25, { t: S.t });
+        PN.oliveira(ctx, x0 + 540, yG(X_A + 540), 1.15, { t: S.t });
+        for (const [dx, w, h, cup, cor] of CASAS_A) PN.casa(ctx, x0 + dx, yG(X_A + dx), CASA, { w, h, cupula: cup, cor: H(cor), luz: S.noite, vasos: dx === 0, t: S.t });
+        return;
+      }
+      // vizinhos que sobem aos terraços (aparecem por trás do parapeito) e acenam
+      const tetoE = tetoY(X_A - 370, 160), tetoD = tetoY(X_A + 330, 150);
+      const viz = [[x0 - 440, tetoE, 'mae', 0], [x0 - 330, tetoE, 'menino', 0.6], [x0 + 395, tetoD, 'pai', 1.2], [x0 + 455, tetoD, 'menina', 1.9]];
       viz.forEach(([x, y, tipo, d], i) => {
         const a = smooth(tAssembleia + d, tAssembleia + d + 1.4, tl); if (a < 0.01) return;
         ctx.save(); ctx.beginPath(); ctx.rect(x - 120, y - 400, 240, 400); ctx.clip();
-        PN.pessoa(ctx, x, y + (1 - a) * 90, 0.86, { tipo, dir: i < 2 ? 1 : -1, bracos: a * (0.5 + 0.4 * Math.sin(S.t * 2 + i)), olhar: 0.4, veu: tipo === 'mae', t: S.t });
+        PN.pessoa(ctx, x, y + 14 + (1 - a) * 80, PS, { tipo, dir: i < 2 ? 1 : -1, bracos: a * (0.5 + 0.35 * Math.sin(S.t * 1.4 + i)), olhar: 0.4, veu: tipo === 'mae', t: S.t });
         ctx.restore();
       });
-      const toca = smooth(tHalelu[0] - 2, tHalelu[0], tl);
-      musico(ctx, S, x0 - 40, yr, 0.95, { tipo: 'menina', inst: 'harpa', toca, ph: 0.3, olhar: 0.3 * smooth(tVoo, tVoo + 2, tl), nNotas: 4 });
+      const teto = tetoY(X_A, 175) + 4, toca = smooth(tHalelu[0] - 2, tHalelu[0], tl);
+      musico(ctx, S, x0 - 50, teto, PS, { tipo: 'menina', inst: 'harpa', toca, ph: 0.3, olhar: 0.3 * smooth(tVoo, tVoo + 2, tl) });
     }
 
     // ---------------------------------------------------------------- B. a rua da aldeia: saem de casa, o velho se levanta
-    function lugarB(ctx, S, c, tint, tl) {
-      const x0 = X_B - c; if (!visivel(x0, 1200)) return;
-      const casas = [[-620, 210, 160, false, '#f6e8d8'], [-330, 250, 190, true, '#f8ecdc'], [40, 230, 170, false, '#f3e4dc'], [380, 270, 200, false, '#f6e2d0'], [690, 220, 150, true, '#efe6dc']];
-      for (const [dx, w, h, cup, cor] of casas) AO.casinha(ctx, x0 + dx, yG(X_B + dx) - 6, 0.9, { w, h, cupula: cup, tint, cor: H(cor), luz: S.noite });
-      AO.varal(ctx, x0 - 300, yG(X_B - 330) - 150, x0 + 20, yG(X_B + 40) - 140, S.t, tint);
-      PN.forno(ctx, x0 + 560, yG(X_B + 560), 0.8, { t: S.t, fogo: 0.8 });
-      PN.cesto(ctx, x0 + 470, yG(X_B + 470) - 4, 1.2, 1);
-      // o banco e o velho que se levanta
-      const xb = x0 - 120, yb = yG(X_B - 120);
-      ctx.fillStyle = css(tint(H('#d9b08f'))); ctx.fillRect(xb - 60, yb - 40, 120, 10); ctx.fillRect(xb - 52, yb - 30, 8, 30); ctx.fillRect(xb + 44, yb - 30, 8, 30);
+    const CASAS_B = [[-560, 210, 160, false, '#f6e8d8'], [-220, 230, 180, true, '#f8ecdc'], [200, 220, 165, false, '#f3e4dc'], [560, 240, 185, true, '#f6e2d0']];
+    function lugarB(ctx, S, c, tint, tl, k) {
+      const x0 = X_B - c; if (!visivel(x0, 1300)) return;
+      const xb = x0 - 150, yb = yG(X_B - 150);
+      if (k === 0) {
+        for (const [dx, w, h, cup, cor] of CASAS_B) PN.casa(ctx, x0 + dx, yG(X_B + dx), CASA, { w, h, cupula: cup, cor: H(cor), luz: S.noite, t: S.t, porta: dx === 200 ? 'madeira' : undefined });
+        AO.varal(ctx, x0 - 220 + 115 * CASA - 6, tetoY(X_B - 220, 180) + 8, x0 + 200 - 110 * CASA + 6, tetoY(X_B + 200, 165) + 8, S.t, tint);
+        PN.forno(ctx, x0 + 860, yG(X_B + 860) + 10, 0.8, { t: S.t, fogo: 0.8 });
+        ctx.fillStyle = css(tint(H('#d9b08f'))); ctx.fillRect(xb - 40, yb - 27, 80, 7); ctx.fillRect(xb - 35, yb - 21, 5, 21); ctx.fillRect(xb + 30, yb - 21, 5, 21);
+        return;
+      }
+      PN.cesto(ctx, x0 + 770, yG(X_B + 770) + 8, 0.9, 1);
       const lev = smooth(tLevante, tLevante + 1.6, tl);
-      PN.pessoa(ctx, xb, yb, 1.02, { tipo: 'pai', cor: H('#d9ccf2'), dir: 1, sentado: 1 - lev, bracos: smooth(tLevante + 1.2, tLevante + 2.4, tl) * (0.75 + 0.2 * Math.sin(S.t * 1.6)), olhar: lev, t: S.t });
-      // a mãe que acena da porta e as crianças que saem correndo e brincam
-      dancante(ctx, S, x0 + 300, yG(X_B + 300), 1.0, { tipo: 'mae', veu: true, dir: -1, en: smooth(tAlegria, tAlegria + 2, tl), pula: 0.3, ph: 1, tamb: true, cor: TUN[4] });
+      PN.pessoa(ctx, xb, yb, PS, { tipo: 'pai', cor: H('#d9ccf2'), dir: 1, sentado: 1 - lev, bracos: smooth(tLevante + 1.2, tLevante + 2.4, tl) * (0.72 + 0.15 * Math.sin(S.t * 1.2)), olhar: lev, t: S.t });
+      dancante(ctx, S, x0 + 300, yG(X_B + 300) + 18, PS, { tipo: 'mae', veu: true, dir: -1, en: smooth(tAlegria, tAlegria + 2, tl), pula: 0.3, ph: 1, tamb: true, cor: TUN[4] });
+      // as crianças saem e correm pela rua, indo e voltando (o passo acompanha o chão)
       const sai = smooth(tAlegria - 0.5, tAlegria + 0.5, tl);
-      for (let i = 0; i < 3; i++) {
-        if (sai < 0.01) continue;
-        const per = 7 + i, u = mod((tl - tAlegria) / per + i * 0.33, 1), ida = u < 0.5, X = X_B - 500 + 900 * (ida ? u * 2 : 2 - u * 2), x = X - c, d = ida ? 1 : -1;
-        PN.pessoa(ctx, x, yG(X) + 18 + i * 8, 0.78, { tipo: i % 2 ? 'menina' : 'menino', dir: d, andar: 1, fase: d * X / 9, bracos: 0.4 * (i === 1), t: S.t, alfa: sai });
+      if (sai > 0.01) for (let i = 0; i < 3; i++) {
+        const per = 14 + 2 * i, u = mod((tl - tAlegria) / per + i * 0.33, 1), ida = u < 0.5, X = X_B - 520 + 900 * (ida ? u * 2 : 2 - u * 2), d = ida ? 1 : -1;
+        PN.pessoa(ctx, X - c, yG(X) + 30 + i * 8, PS, { tipo: i % 2 ? 'menina' : 'menino', dir: d, andar: 1, fase: d * passo(X, PS, true), bracos: i === 1 ? 0.4 : 0, t: S.t, alfa: sai });
       }
     }
 
     // ---------------------------------------------------------------- C. a fonte: as mulheres dançam com tamborins
-    function lugarC(ctx, S, c, tint, tl) {
+    function lugarC(ctx, S, c, tint, tl, k) {
       const x0 = X_C - c; if (!visivel(x0, 1200)) return;
-      const yb = yG(X_C);
-      // rochedo com a nascente e o tanque de pedra
-      // rochedo em blocos, com faces de luz e sombra, musgo e samambaias
-      const RO = [[-330, -10], [-300, -120], [-250, -190], [-170, -232], [-120, -214], [-60, -250], [-10, -200], [40, -150], [70, -60], [80, -10]];
-      ctx.fillStyle = css(tint(H('#e4d8d6'))); ctx.beginPath(); ctx.moveTo(x0 + RO[0][0], yb + RO[0][1]); for (const [dx, dy] of RO) ctx.lineTo(x0 + dx, yb + dy); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = css(tint(H('#cdbfcb'))); ctx.beginPath(); ctx.moveTo(x0 - 60, yb - 250); ctx.lineTo(x0 - 10, yb - 200); ctx.lineTo(x0 + 40, yb - 150); ctx.lineTo(x0 + 70, yb - 60); ctx.lineTo(x0 + 80, yb - 10); ctx.lineTo(x0 - 40, yb - 10); ctx.lineTo(x0 - 70, yb - 140); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = css(tint(H('#f2e9e4')), 0.8); ctx.beginPath(); ctx.moveTo(x0 - 300, yb - 120); ctx.lineTo(x0 - 250, yb - 190); ctx.lineTo(x0 - 170, yb - 232); ctx.lineTo(x0 - 200, yb - 140); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = css(tint(H('#c3b4c2')), 0.6); ctx.lineWidth = 2;
-      for (const [a0, b0, a1, b1] of [[-290, -70, -150, -90], [-230, -150, -110, -170], [-140, -60, -40, -80], [-200, -200, -120, -205]]) { ctx.beginPath(); ctx.moveTo(x0 + a0, yb + b0); ctx.lineTo(x0 + a1, yb + b1); ctx.stroke(); }
-      for (let i = 0; i < 9; i++) { ctx.fillStyle = css(tint([H('#b9dcbc'), H('#a9d6bd'), H('#c9e6c4')][i % 3])); ctx.beginPath(); ctx.ellipse(x0 - 280 + i * 42, yb - 12 - 18 * hash1(i * 3) - (i > 2 && i < 6 ? 0 : 0), 26, 10, 0.3 * Math.sin(i), 0, TAU); ctx.fill(); }
-      for (const [dx, dy] of [[-170, -236], [-120, -218], [-60, -254]]) { ctx.fillStyle = css(tint(H('#b9dcbc'))); ctx.beginPath(); ctx.ellipse(x0 + dx, yb + dy, 22, 8, 0, 0, TAU); ctx.fill(); }
-      PN.oliveira(ctx, x0 - 380, yb, 1.1, { t: S.t });
-      const jorra = 1 + 0.6 * pulso(tFonte, 0.6, 5, tl);
-      ctx.strokeStyle = css(tint(H('#bfe3ea')), 0.9); ctx.lineWidth = 10 * jorra; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x0 - 40, yb - 150); ctx.quadraticCurveTo(x0 + 20 * jorra, yb - 150, x0 + 36 * jorra, yb - 40); ctx.stroke();
-      ctx.fillStyle = css(tint(H('#efe6dc'))); ctx.beginPath(); ctx.ellipse(x0 + 60, yb - 22, 190, 34, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = css(tint(H('#a8d8e8'))); ctx.beginPath(); ctx.ellipse(x0 + 60, yb - 28, 168, 22, 0, 0, TAU); ctx.fill();
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 12; i++) { const u = mod(S.t * 0.5 + i / 12, 1); ctx.fillStyle = css(K.luz, (0.4 + 0.5 * pulso(tFonte, 0.6, 5, tl)) * Math.sin(Math.PI * u)); brilho4(ctx, x0 + 60 + 150 * Math.sin(i * 2.4), yb - 28 + 14 * Math.cos(i * 1.9) - u * 30 * jorra, 4 + 3 * (i % 2)); }
-      brilhoRadial(ctx, x0 + 40, yb - 60, 260, K.luzOuro, 0.4 * pulso(tFonte, 0.6, 5, tl));
-      ctx.restore();
-      // flores que se abrem em volta da fonte
-      for (let i = 0; i < 14; i++) { const X = X_C - 300 + i * 50 + 18 * hash1(i), ab = smooth(tFonte + i * 0.12, tFonte + 1.6 + i * 0.12, tl); AO.flor(ctx, X - c, yG(X) + 30 + 16 * hash1(i * 2), 0.9, ab, [K.rosa, H('#fbe3a8'), K.lilas][i % 3], S.t, tint); }
-      // as dançarinas: chegam pela direita e dançam diante da fonte, girando
+      const yb = yG(X_C), jo = pulso(tFonte, 0.6, 5, tl), jorra = 1 + 0.6 * jo;
+      if (k === 0) {
+        PN.oliveira(ctx, x0 - 420, yb, 1.1, { t: S.t });
+        const RO = [[-330, -10], [-300, -120], [-250, -190], [-170, -232], [-120, -214], [-60, -250], [-10, -200], [40, -150], [70, -60], [80, -10]];
+        ctx.fillStyle = css(tint(H('#e4d8d6'))); ctx.beginPath(); ctx.moveTo(x0 + RO[0][0], yb + RO[0][1]); for (const [dx, dy] of RO) ctx.lineTo(x0 + dx, yb + dy); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = css(tint(H('#cdbfcb'))); ctx.beginPath(); ctx.moveTo(x0 - 60, yb - 250); ctx.lineTo(x0 - 10, yb - 200); ctx.lineTo(x0 + 40, yb - 150); ctx.lineTo(x0 + 70, yb - 60); ctx.lineTo(x0 + 80, yb - 10); ctx.lineTo(x0 - 40, yb - 10); ctx.lineTo(x0 - 70, yb - 140); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = css(tint(H('#f2e9e4')), 0.8); ctx.beginPath(); ctx.moveTo(x0 - 300, yb - 120); ctx.lineTo(x0 - 250, yb - 190); ctx.lineTo(x0 - 170, yb - 232); ctx.lineTo(x0 - 200, yb - 140); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = css(tint(H('#c3b4c2')), 0.6); ctx.lineWidth = 2;
+        for (const [a0, b0, a1, b1] of [[-290, -70, -150, -90], [-230, -150, -110, -170], [-140, -60, -40, -80], [-200, -200, -120, -205]]) { ctx.beginPath(); ctx.moveTo(x0 + a0, yb + b0); ctx.lineTo(x0 + a1, yb + b1); ctx.stroke(); }
+        for (let i = 0; i < 9; i++) { ctx.fillStyle = css(tint([H('#b9dcbc'), H('#a9d6bd'), H('#c9e6c4')][i % 3])); ctx.beginPath(); ctx.ellipse(x0 - 280 + i * 42, yb - 12 - 18 * hash1(i * 3), 26, 10, 0.3 * Math.sin(i), 0, TAU); ctx.fill(); }
+        for (const [dx, dy] of [[-170, -236], [-120, -218], [-60, -254]]) { ctx.fillStyle = css(tint(H('#b9dcbc'))); ctx.beginPath(); ctx.ellipse(x0 + dx, yb + dy, 22, 8, 0, 0, TAU); ctx.fill(); }
+        ctx.strokeStyle = css(tint(H('#bfe3ea')), 0.9); ctx.lineWidth = 10 * jorra; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x0 - 40, yb - 150); ctx.quadraticCurveTo(x0 + 20 * jorra, yb - 150, x0 + 36 * jorra, yb - 40); ctx.stroke();
+        ctx.fillStyle = css(tint(H('#efe6dc'))); ctx.beginPath(); ctx.ellipse(x0 + 60, yb - 22, 190, 34, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = css(tint(H('#a8d8e8'))); ctx.beginPath(); ctx.ellipse(x0 + 60, yb - 28, 168, 22, 0, 0, TAU); ctx.fill();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 12; i++) { const u = mod(S.t * 0.3 + i / 12, 1); ctx.fillStyle = css(K.luz, (0.35 + 0.5 * jo) * Math.sin(Math.PI * u)); brilho4(ctx, x0 + 60 + 150 * Math.sin(i * 2.4), yb - 28 + 14 * Math.cos(i * 1.9) - u * 30 * jorra, 4 + 3 * (i % 2)); }
+        brilhoRadial(ctx, x0 + 40, yb - 60, 260, K.luzOuro, 0.4 * jo);
+        ctx.restore();
+        for (let i = 0; i < 14; i++) { const X = X_C - 300 + i * 50 + 18 * hash1(i), ab = smooth(tFonte + i * 0.12, tFonte + 1.6 + i * 0.12, tl); AO.flor(ctx, X - c, yG(X) + 30 + 16 * hash1(i * 2), 0.9, ab, [K.rosa, H('#fbe3a8'), K.lilas][i % 3], S.t, tint); }
+        return;
+      }
+      // as dançarinas chegam e dançam diante da fonte (pulam no compasso e viram de lado de uma vez)
       const en = smooth(tDancemos - 1, tDancemos + 1.5, tl);
       for (let i = 0; i < 4; i++) {
-        const base = X_C + 300 + i * 120, X = base + 60 * Math.sin(S.t * 0.6 + i * 1.6) * en + (1 - en) * 500;
-        const giro = en * (smooth(0, 1, mod(S.t * 0.25 + i * 0.25, 1)) * TAU);
-        dancante(ctx, S, X - c, yG(X) + 12 + (i % 2) * 14, 0.98, { tipo: 'x', cor: TUN[(i * 3) % 8], veu: true, dir: -1, en, giro: i % 2 ? giro : 0, ph: i * 0.8, tamb: i !== 2, tint });
+        const X = X_C + 300 + i * 110 + 30 * Math.sin(S.t * 0.35 + i * 1.6) * en + (1 - en) * 500;
+        dancante(ctx, S, X - c, yG(X) + 22 + (i % 2) * 14, PS, { tipo: 'x', cor: TUN[(i * 3) % 8], veu: true, dir: -1, en, vira: 4 + i * 0.7, ph: i * 0.8, tamb: i !== 2, tint });
       }
-      // o pai com a filha nos ombros? não: a menina dança perto do tanque
-      dancante(ctx, S, x0 + 200, yb + 30, 0.86, { tipo: 'menina', dir: 1, en: smooth(tCelebremos - 1, tCelebremos + 1, tl), giro: S.t * 1.4, ph: 2 });
-      const forca = pulso(tForca, 0.8, 5, tl);
-      if (forca > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; raiosLocais(ctx, S, x0 + 60, yb - 140, forca); ctx.restore(); }
+      dancante(ctx, S, x0 + 200, yb + 36, PS, { tipo: 'menina', dir: 1, en: smooth(tCelebremos - 1, tCelebremos + 1, tl), vira: 5, ph: 2 });
+      if (jo > 0.01 || pulso(tForca, 0.8, 5, tl) > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; raiosLocais(ctx, S, x0 + 60, yb - 140, pulso(tForca, 0.8, 5, tl)); ctx.restore(); }
     }
     function raiosLocais(ctx, S, x, y, a) {
+      if (a < 0.01) return;
       for (let i = 0; i < 14; i++) {
         const an = -Math.PI / 2 + (i - 6.5) * 0.2 + 0.05 * Math.sin(S.t * 0.4), L = 260 + 80 * (i % 2);
         const g = ctx.createLinearGradient(x, y, x + Math.cos(an) * L, y + Math.sin(an) * L);
@@ -593,184 +604,194 @@
     }
 
     // ---------------------------------------------------------------- D. o trigal: ceifeiros erguem os feixes, ovelhas no monte
-    function lugarD(ctx, S, c, tint, tl) {
+    function lugarD(ctx, S, c, tint, tl, k) {
       const x0 = X_D - c; if (!visivel(x0, 1500)) return;
-      // o trigal (atrás) e o caminho
-      for (let k = 0; k < 120; k++) {
-        const X = X_D - 900 + k * 15 + 8 * hash1(k), x = X - c; if (!visivel(x, 40)) continue;
-        const y = yG(X) - 6 - 22 * hash1(k * 1.9), hgt = 70 + 30 * hash1(k * 2.7), sw = 4 * Math.sin(S.t * 1.2 + X * 0.01);
-        ctx.strokeStyle = css(tint(H('#e8cf94'))); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + sw * 0.5, y - hgt * 0.5, x + sw, y - hgt); ctx.stroke();
-        ctx.fillStyle = css(tint(H('#f2d796'))); ctx.beginPath(); ctx.ellipse(x + sw, y - hgt - 8, 4, 11, sw * 0.04, 0, TAU); ctx.fill();
+      const xp = x0 + 380, yp = yG(X_D + 380);
+      if (k === 0) {
+        for (let q = 0; q < 120; q++) {
+          const X = X_D - 900 + q * 13 + 8 * hash1(q), x = X - c; if (!visivel(x, 40)) continue;
+          const y = yG(X) - 6 - 22 * hash1(q * 1.9), hgt = 60 + 26 * hash1(q * 2.7), sw = 3 * Math.sin(S.t * 0.9 + X * 0.01);
+          ctx.strokeStyle = css(tint(H('#e8cf94'))); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + sw * 0.5, y - hgt * 0.5, x + sw, y - hgt); ctx.stroke();
+          ctx.fillStyle = css(tint(H('#f2d796'))); ctx.beginPath(); ctx.ellipse(x + sw, y - hgt - 7, 3.6, 10, sw * 0.04, 0, TAU); ctx.fill();
+        }
+        for (let i = 0; i < 4; i++) { const X = X_D - 600 + i * 100; CN.feixeTrigo(ctx, X - c, yG(X) + 8, 0.85, tint, S.t); }
+        ctx.fillStyle = css(tint(H('#e3d6d8'))); ctx.beginPath(); ctx.ellipse(xp, yp + 6, 56, 24, 0, Math.PI, 0); ctx.fill();
+        return;
       }
-      for (let i = 0; i < 4; i++) { const X = X_D - 560 + i * 110; CN.feixeTrigo(ctx, X - c, yG(X) + 4, 1.0, tint, S.t); }
-      // os ceifeiros
-      const ergue = (k) => Math.max(pulso(tFilhos[0] + k * 0.3, 1, 5, tl), pulso(tFilhos[1] + k * 0.3, 1, 5, tl), 0.35 * pulso(tHalelu[1] + k * 0.3, 1, 4, tl));
-      [[-260, 'pai', TUN[1]], [-90, 'x', TUN[6]], [80, 'mae', TUN[3]]].forEach(([dx, tipo, cor], i) => {
-        const X = X_D + dx, e = ergue(i), x = X - c, y = yG(X) + 22;
-        PN.pessoa(ctx, x, y, 1.02, { tipo, cor, veu: tipo === 'mae', dir: 1, maoAlvo: [lerp(46, 20, e), lerp(-90, -250, e)], maoAlvoTras: [lerp(20, 4, e), lerp(-80, -250, e)], olhar: e, inclina: 0.1 * (1 - e) * Math.sin(S.t * 1.4 + i), t: S.t });
-        CN.feixeTrigo(ctx, x + lerp(46, 14, e), y + lerp(-60, -250, e) + 30, 0.7, tint, S.t);
+      const ergue = (q) => Math.max(pulso(tFilhos[0] + q * 0.3, 1, 5, tl), pulso(tFilhos[1] + q * 0.3, 1, 5, tl), 0.35 * pulso(tHalelu[1] + q * 0.3, 1, 4, tl));
+      [[-280, 'pai', TUN[1]], [-110, 'x', TUN[6]], [60, 'mae', TUN[3]]].forEach(([dx, tipo, cor], i) => {
+        const X = X_D + dx, e = ergue(i), x = X - c, y = yG(X) + 26;
+        PN.pessoa(ctx, x, y, PS, { tipo, cor, veu: tipo === 'mae', dir: 1, maoAlvo: [lerp(46, 20, e), lerp(-90, -250, e)], maoAlvoTras: [lerp(20, 4, e), lerp(-80, -250, e)], olhar: e, inclina: 0.06 * (1 - e) * Math.sin(S.t * 1.0 + i), t: S.t });
+        CN.feixeTrigo(ctx, x + lerp(46, 14, e) * PS, y + lerp(-60, -250, e) * PS + 24, 0.55, tint, S.t);
       });
-      // o pastorzinho com a flauta e as ovelhas que saltam
-      const xp = x0 + 420, yp = yG(X_D + 420);
-      ctx.fillStyle = css(tint(H('#e3d6d8'))); ctx.beginPath(); ctx.ellipse(xp, yp - 6, 60, 26, 0, Math.PI, 0); ctx.fill();
-      musico(ctx, S, xp, yp - 26, 0.92, { tipo: 'menino', inst: 'flauta', toca: smooth(tIsrael[1] - 3, tIsrael[1], tl), ph: 1.3, dir: -1 });
-      for (let i = 0; i < 5; i++) {
-        const X = X_D + 560 + i * 95, salta = Math.max(pulso(tHalelu[1] + i * 0.25, 0.4, 1.2, tl), pulso(tHalelu[1] + 1.6 + i * 0.25, 0.4, 1.2, tl));
-        S23.ovelha(ctx, X - c, yG(X) + 26 + (i % 2) * 14 - 50 * salta, 0.72, { dir: i % 2 ? -1 : 1, t: S.t + i, olha: salta });
+      musico(ctx, S, xp, yp - 14, PS, { tipo: 'menino', inst: 'flauta', toca: smooth(tIsrael[1] - 3, tIsrael[1], tl), ph: 1.3, dir: -1 });
+      for (let i = 0; i < 4; i++) {
+        const X = X_D + 470 + i * 70, salta = Math.max(pulso(tHalelu[1] + i * 0.25, 0.4, 1.2, tl), pulso(tHalelu[1] + 1.6 + i * 0.25, 0.4, 1.2, tl));
+        S23.ovelha(ctx, X - c, yG(X) + 34 + (i % 2) * 12 - 40 * salta, 0.56, { dir: i % 2 ? -1 : 1, t: S.t + i, olha: salta });
       }
     }
 
     // ---------------------------------------------------------------- E. o lago: os pescadores e a rede cheia
-    function lugarE(ctx, S, c, tint, tl) {
+    const YA = 830;
+    function lugarE(ctx, S, c, tint, tl, k) {
       const x0 = X_E - c; if (!visivel(x0, 1600)) return;
-      const L0 = x0 - 1000, L1 = x0 + 1000, yA = 790;
-      const agua = tint(ml(H('#a8d8e8'), S.ceu.hor, 0.25)), fundo = tint(ml(H('#86bcd6'), S.ceu.mid, 0.2));
-      const g = ctx.createLinearGradient(0, yA, 0, 900); g.addColorStop(0, css(agua)); g.addColorStop(1, css(fundo));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(L0, 900); ctx.quadraticCurveTo(L0 + 120, yA, L0 + 320, yA); ctx.lineTo(L1 - 320, yA); ctx.quadraticCurveTo(L1 - 120, yA, L1, 900); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = css(K.luz, 0.5); ctx.lineWidth = 2;
-      for (let k = 0; k < 26; k++) { const y = yA + 8 + k * 4.2, xx = L0 + 260 + mod(k * 137 + S.t * 14 * (k % 2 ? 1 : -1), 1400); ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx + 30 + 20 * (k % 3), y); ctx.stroke(); }
-      // o barco com os dois pescadores que puxam a rede
-      const bx = x0 - 120, by = yA + 44 + 3 * Math.sin(S.t * 1.3), puxa = smooth(tNovo[0] - 0.5, tNovo[0] + 3.5, tl);
-      AO.barco(ctx, bx, by, 0.78, { parte: 'tras', vela: 1, tint, t: S.t });
-      PN.pessoa(ctx, bx - 60, by - 22, 0.7, { tipo: 'pai', dir: 1, maoAlvo: [60, lerp(-60, -110, puxa)], maoAlvoTras: [40, lerp(-50, -100, puxa)], olhar: 0.3 * puxa, inclina: -0.1 * puxa, t: S.t });
-      PN.pessoa(ctx, bx + 40, by - 22, 0.7, { tipo: 'x', cor: TUN[7], dir: 1, maoAlvo: [60, lerp(-60, -120, puxa)], inclina: -0.12 * puxa, t: S.t });
-      // a rede que sobe cheia de peixes que brilham
-      const rx = bx + 150, ry = by - 6 - 70 * puxa;
-      ctx.strokeStyle = css(tint(H('#efe3cf')), 0.85); ctx.lineWidth = 1.6;
-      for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(bx + 70, by - 40); ctx.quadraticCurveTo(rx + (i - 3) * 14, ry + 40, rx + (i - 3) * 22, ry + 70); ctx.stroke(); }
-      for (let i = 0; i < 9; i++) AO.peixe(ctx, rx + (i - 4) * 16 + 4 * Math.sin(S.t * 6 + i), ry + 56 + (i % 3) * 8, 0.55 * puxa, Math.sin(S.t * 5 + i) * 0.5, [H('#f6b8c4'), H('#fbd9a6'), H('#b9d6f6')][i % 3], tint);
-      AO.barco(ctx, bx, by, 0.78, { parte: 'frente', tint });
-      // peixes que saltam e corações de luz
-      for (let i = 0; i < 6; i++) {
-        const t0 = tCoracao[0] + i * 0.7, u = clamp((tl - t0) / 1.4); if (u <= 0 || u >= 1) continue;
-        const X = x0 + 200 + i * 110, y = yA + 30 - 120 * Math.sin(Math.PI * u);
-        AO.peixe(ctx, X + 80 * u, y, 0.9, -Math.PI * 0.4 + Math.PI * 0.8 * u, [H('#f6b8c4'), H('#fbd9a6'), H('#c4ebcb')][i % 3], tint);
+      const L0 = x0 - 1000, L1 = x0 + 1000;
+      const bx = x0 - 120, by = YA + 40 + 3 * Math.sin(S.t * 1.0), puxa = smooth(tNovo[0] - 0.5, tNovo[0] + 3.5, tl);
+      if (k === 0) {
+        const agua = tint(ml(H('#a8d8e8'), S.ceu.hor, 0.25)), fundo = tint(ml(H('#86bcd6'), S.ceu.mid, 0.2));
+        const g = ctx.createLinearGradient(0, YA, 0, 935); g.addColorStop(0, css(agua)); g.addColorStop(1, css(fundo));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(L0, 935); ctx.quadraticCurveTo(L0 + 120, YA, L0 + 320, YA); ctx.lineTo(L1 - 320, YA); ctx.quadraticCurveTo(L1 - 120, YA, L1, 935); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = css(K.luz, 0.5); ctx.lineWidth = 2;
+        for (let q = 0; q < 24; q++) { const y = YA + 8 + q * 4.2, xx = L0 + 260 + mod(q * 137 + S.t * 10 * (q % 2 ? 1 : -1), 1400); ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx + 30 + 20 * (q % 3), y); ctx.stroke(); }
+        // o barco com os dois pescadores (estão na água, atrás da praia)
+        AO.barco(ctx, bx, by, 0.95, { parte: 'tras', vela: 1, tint, t: S.t });
+        PN.pessoa(ctx, bx - 54, by - 20, PS * 0.95, { tipo: 'pai', dir: 1, maoAlvo: [60, lerp(-60, -110, puxa)], maoAlvoTras: [40, lerp(-50, -100, puxa)], olhar: 0.3 * puxa, inclina: -0.1 * puxa, t: S.t });
+        PN.pessoa(ctx, bx + 36, by - 20, PS * 0.95, { tipo: 'x', cor: TUN[7], dir: 1, maoAlvo: [60, lerp(-60, -120, puxa)], inclina: -0.12 * puxa, t: S.t });
+        const rx = bx + 140, ry = by - 6 - 60 * puxa;
+        ctx.strokeStyle = css(tint(H('#efe3cf')), 0.85); ctx.lineWidth = 1.6;
+        for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(bx + 64, by - 36); ctx.quadraticCurveTo(rx + (i - 3) * 13, ry + 36, rx + (i - 3) * 20, ry + 64); ctx.stroke(); }
+        for (let i = 0; i < 9; i++) AO.peixe(ctx, rx + (i - 4) * 14, ry + 52 + (i % 3) * 7, 0.5 * puxa, 0.3 * Math.sin(S.t * 2 + i), [H('#f6b8c4'), H('#fbd9a6'), H('#b9d6f6')][i % 3], tint);
+        AO.barco(ctx, bx, by, 0.95, { parte: 'frente', tint });
+        for (let i = 0; i < 6; i++) {                                                   // peixes que saltam
+          const t0 = tCoracao[0] + i * 0.7, u = clamp((tl - t0) / 1.6); if (u <= 0 || u >= 1) continue;
+          const X = x0 + 200 + i * 110, y = YA + 40 - 110 * Math.sin(Math.PI * u);
+          AO.peixe(ctx, X + 70 * u, y, 0.8, -Math.PI * 0.4 + Math.PI * 0.8 * u, [H('#f6b8c4'), H('#fbd9a6'), H('#c4ebcb')][i % 3], tint);
+        }
+        // a praia de areia e os juncos (na frente da água)
+        const areia = tint(H('#f2e2c4')), ga = ctx.createLinearGradient(L0 - 320, 0, L1 + 320, 0);       // a areia se funde com o capim nas pontas
+        ga.addColorStop(0, css(areia, 0)); ga.addColorStop(0.16, css(areia, 1)); ga.addColorStop(0.84, css(areia, 1)); ga.addColorStop(1, css(areia, 0));
+        ctx.fillStyle = ga; ctx.beginPath(); ctx.moveTo(L0 - 320, 958); ctx.quadraticCurveTo(x0, 900, L1 + 320, 958); ctx.lineTo(L1 + 320, ALT + 10); ctx.lineTo(L0 - 320, ALT + 10); ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 10; i++) { const xr = L0 + 200 + i * 40 + (i > 4 ? 1200 : 0); ctx.strokeStyle = css(tint(H('#b9d6b0'))); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xr, 940); ctx.quadraticCurveTo(xr + 3 * Math.sin(S.t * 0.8 + i), 900, xr + 5 * Math.sin(S.t * 0.6 + i), 860 - 20 * hash1(i)); ctx.stroke(); }
+        return;
       }
-      const co = pulso(tCoracao[0], 1, 5, tl); if (co > 0.01) PN.coracao(ctx, bx + 10, by - 190 - 30 * co, 26, co, S.t);
-      // a praia: areia, juncos e as crianças com a mãe
-      ctx.fillStyle = css(tint(H('#f2e2c4'))); ctx.beginPath(); ctx.moveTo(L0 - 200, ALT); ctx.lineTo(L0 - 60, 905); ctx.quadraticCurveTo(x0, 870, L1 + 60, 905); ctx.lineTo(L1 + 200, ALT); ctx.closePath(); ctx.fill();
-      for (let i = 0; i < 10; i++) { const xr = L0 + 200 + i * 40 + (i > 4 ? 1200 : 0); ctx.strokeStyle = css(tint(H('#b9d6b0'))); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xr, 905); ctx.quadraticCurveTo(xr + 4 * Math.sin(S.t + i), 860, xr + 8 * Math.sin(S.t * 0.8 + i), 820 - 20 * hash1(i)); ctx.stroke(); }
+      const co = pulso(tCoracao[0], 1, 5, tl); if (co > 0.01) PN.coracao(ctx, bx + 10, by - 170 - 30 * co, 24, co, S.t);
       const en = smooth(tCoracao[0] - 1, tCoracao[0] + 1, tl);
-      dancante(ctx, S, x0 + 360, 960, 0.86, { tipo: 'menino', dir: -1, en, giro: S.t * 1.2, ph: 0.4 });
-      dancante(ctx, S, x0 + 470, 970, 0.86, { tipo: 'menina', dir: -1, en, ph: 1.7, bracos: en });
-      dancante(ctx, S, x0 + 600, 965, 1.0, { tipo: 'mae', veu: true, dir: -1, en: smooth(tAlegra[0] - 1, tAlegra[0] + 1, tl), ph: 0.9, tamb: true, cor: TUN[5] });
+      dancante(ctx, S, x0 + 360, 990, PS, { tipo: 'menino', dir: -1, en, vira: 4.5, ph: 0.4 });
+      dancante(ctx, S, x0 + 460, 1000, PS, { tipo: 'menina', dir: -1, en, ph: 1.7, bracos: en * 0.8 });
+      dancante(ctx, S, x0 + 590, 995, PS, { tipo: 'mae', veu: true, dir: -1, en: smooth(tAlegra[0] - 1, tAlegra[0] + 1, tl), ph: 0.9, tamb: true, cor: TUN[5] });
     }
 
     // ---------------------------------------------------------------- F. a festa no olival: a banda, os pares e o pastorzinho
-    function lugarF(ctx, S, c, tint, tl) {
+    function lugarF(ctx, S, c, tint, tl, k) {
       const x0 = X_F - c; if (!visivel(x0, 1300)) return;
-      for (const [dx, s] of [[-640, 1.3], [-420, 1.0], [520, 1.15], [760, 1.35]]) PN.oliveira(ctx, x0 + dx, yG(X_F + dx), s, { t: S.t });
+      if (k === 0) {
+        for (const [dx, s] of [[-700, 1.3], [-520, 1.0], [470, 1.1], [820, 1.3]]) PN.oliveira(ctx, x0 + dx, yG(X_F + dx) - 6, s, { t: S.t });
+        ctx.fillStyle = css(tint(H('#e6dad6'))); ctx.beginPath(); ctx.ellipse(x0 - 300, yG(X_F - 300) + 10, 200, 24, 0, Math.PI, 0); ctx.fill();
+        return;
+      }
       const toca = smooth(tTamb - 3, tTamb, tl), en = smooth(tTamb - 1, tTamb + 1.5, tl);
-      // a banda sentada numa pedra (à esquerda)
-      ctx.fillStyle = css(tint(H('#e6dad6'))); ctx.beginPath(); ctx.ellipse(x0 - 300, yG(X_F - 300) - 4, 230, 28, 0, Math.PI, 0); ctx.fill();
-      musico(ctx, S, x0 - 420, yG(X_F - 420) - 22, 1.0, { tipo: 'pai', inst: 'harpa', toca, ph: 0.2, cor: TUN[2] });
-      musico(ctx, S, x0 - 300, yG(X_F - 300) - 24, 1.0, { tipo: 'x', cor: TUN[1], inst: 'flauta', toca, ph: 1.1 });
-      musico(ctx, S, x0 - 180, yG(X_F - 180) - 22, 1.0, { tipo: 'mae', veu: true, inst: 'tambor', toca, ph: 2.2 });
-      // os pares que dançam girando; na dança que sobe ao céu, as fagulhas de luz sobem
+      musico(ctx, S, x0 - 400, yG(X_F - 400) - 6, PS, { tipo: 'pai', inst: 'harpa', toca, ph: 0.2, cor: TUN[2] });
+      musico(ctx, S, x0 - 300, yG(X_F - 300) - 8, PS, { tipo: 'x', cor: TUN[1], inst: 'flauta', toca, ph: 1.1 });
+      musico(ctx, S, x0 - 200, yG(X_F - 200) - 6, PS, { tipo: 'mae', veu: true, inst: 'tambor', toca, ph: 2.2 });
       for (let i = 0; i < 4; i++) {
-        const X = X_F + 30 + i * 130, giro = (S.t * 1.3 + i * 0.7) * smooth(tDanca - 1, tDanca + 1, tl);
-        dancante(ctx, S, X - c, yG(X) + 16 + (i % 2) * 12, 1.0, { tipo: i % 2 ? 'mae' : 'x', veu: i % 2 === 1, cor: TUN[(i * 2 + 1) % 8], dir: i % 2 ? -1 : 1, en, giro, ph: i * 1.1, tamb: i === 1 });
+        const X = X_F - 20 + i * 110;
+        dancante(ctx, S, X - c, yG(X) + 26 + (i % 2) * 12, PS, { tipo: i % 2 ? 'mae' : 'x', veu: i % 2 === 1, cor: TUN[(i * 2 + 1) % 8], dir: i % 2 ? -1 : 1, en, vira: smooth(tDanca - 1, tDanca, tl) > 0.5 ? 3.6 + 0.5 * i : 0, ph: i * 1.1, tamb: i === 1 });
       }
       const sobe = smooth(tDanca, tDanca + 2, tl) * (1 - smooth(tReveste + 4, tReveste + 8, tl));
-      if (sobe > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 26; i++) { const u = mod(S.t * 0.22 + hash1(i), 1); ctx.fillStyle = css([K.luz, K.luzOuro, K.rosa][i % 3], 0.8 * sobe * Math.sin(Math.PI * u)); brilho4(ctx, x0 + 40 + 520 * hash1(i * 3) + 30 * Math.sin(u * 6 + i), 900 - u * 620, 4 + 4 * (i % 3)); } ctx.restore(); }
-      // o agrado: uma luz quente que passa sobre o povo
-      const ag = pulso(tAgrada[0], 1.2, 5, tl); if (ag > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; brilhoRadial(ctx, x0, 820, 700, K.luzOuro, 0.22 * ag); ctx.restore(); }
-      // o pastorzinho humilde, de túnica simples, que recebe a veste de luz e a guirlanda
-      const xh = x0 + 640, yh = yG(X_F + 640) + 20, rv = smooth(tReveste, tReveste + 2.5, tl);
-      revestir(ctx, S, xh, yh, win(tReveste - 0.5, tReveste + 1, tReveste + 6, tReveste + 10, tl), 140);
-      PN.pessoa(ctx, xh, yh, 0.95, { tipo: 'x', cor: ml(H('#e2dacb'), H('#fffaf0'), rv), dir: -1, bracos: rv * 0.7, olhar: rv, t: S.t });
-      CN.guirlanda(ctx, xh, yh - 130 * 0.95, 20, rv, S.t);
-      S23.ovelha(ctx, xh + 90, yh + 10, 0.62, { dir: -1, t: S.t, olha: rv });
+      if (sobe > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 22; i++) { const u = mod(S.t * 0.1 + hash1(i), 1); ctx.fillStyle = css([K.luz, K.luzOuro, K.rosa][i % 3], 0.75 * sobe * Math.sin(Math.PI * u)); brilho4(ctx, x0 - 40 + 480 * hash1(i * 3) + 12 * Math.sin(u * TAU + i), 930 - u * 560, 4 + 3 * (i % 3)); } ctx.restore(); }
+      const ag = pulso(tAgrada[0], 1.2, 5, tl); if (ag > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; brilhoRadial(ctx, x0, 860, 700, K.luzOuro, 0.2 * ag); ctx.restore(); }
+      // o pastorzinho humilde (entre as oliveiras, à frente delas) recebe a veste de luz e a guirlanda
+      const xh = x0 + 620, yh = yG(X_F + 620) + 30, rv = smooth(tReveste, tReveste + 2.5, tl);
+      revestir(ctx, S, xh, yh, win(tReveste - 0.5, tReveste + 1, tReveste + 6, tReveste + 10, tl), 120);
+      PN.pessoa(ctx, xh, yh, PS, { tipo: 'x', cor: ml(H('#e2dacb'), H('#fffaf0'), rv), dir: -1, bracos: rv * 0.7, olhar: rv, t: S.t });
+      CN.guirlanda(ctx, xh, yh + cabY(0) * PS, 15, rv, S.t);
+      S23.ovelha(ctx, xh + 70, yh + 8, 0.5, { dir: -1, t: S.t, olha: rv });
     }
 
     // ---------------------------------------------------------------- G. a cabana de ramos no vinhedo ao pôr do sol
-    function lugarG(ctx, S, c, tint, tl) {
+    function lugarG(ctx, S, c, tint, tl, k) {
       const x0 = X_G - c; if (!visivel(x0, 1300)) return;
-      for (let k = 0; k < 16; k++) {                                                    // fileiras de videiras
-        const X = X_G - 900 + k * 120, x = X - c, y = yG(X) - 8;
-        ctx.strokeStyle = css(tint(H('#bf9474'))); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 90); ctx.stroke();
-        for (let j = 0; j < 5; j++) { ctx.fillStyle = css(tint([H('#b9dcbc'), H('#a9d6bd')][j % 2])); ctx.beginPath(); ctx.ellipse(x - 40 + j * 20, y - 92 + 6 * Math.sin(j * 2), 22, 14, 0, 0, TAU); ctx.fill(); }
-        ctx.fillStyle = css(tint(H('#c9a6e0'))); for (let j = 0; j < 3; j++) { ctx.beginPath(); ctx.arc(x - 24 + j * 22, y - 70 + 4 * (j % 2), 6, 0, TAU); ctx.fill(); }
+      const yb = yG(X_G) + 26, toca = smooth(tFieis - 2, tFieis + 1, tl);
+      if (k === 0) {
+        for (let q = 0; q < 16; q++) {                                                  // fileiras de videiras (atrás)
+          const X = X_G - 900 + q * 120, x = X - c, y = yG(X) - 14; if (Math.abs(X - X_G) < 260) continue;
+          ctx.strokeStyle = css(tint(H('#bf9474'))); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 80); ctx.stroke();
+          for (let j = 0; j < 5; j++) { ctx.fillStyle = css(tint([H('#b9dcbc'), H('#a9d6bd')][j % 2])); ctx.beginPath(); ctx.ellipse(x - 40 + j * 20, y - 82 + 6 * Math.sin(j * 2), 22, 13, 0, 0, TAU); ctx.fill(); }
+          ctx.fillStyle = css(tint(H('#c9a6e0'))); for (let j = 0; j < 3; j++) { ctx.beginPath(); ctx.arc(x - 24 + j * 22, y - 62 + 4 * (j % 2), 6, 0, TAU); ctx.fill(); }
+        }
+        CN.caba(ctx, x0, yG(X_G) + 6, 0.9, { tint, w: 420, h: 220, t: S.t });
+        const acende = smooth(tAmanhecer - 0.5, tAmanhecer + 2, tl);
+        for (let i = 0; i < 3; i++) { const lx = x0 - 140 + i * 140, ly = yG(X_G) + 6 - 198; ctx.strokeStyle = css(tint(H('#c9b29c'))); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly + 40); ctx.stroke(); if (acende > 0.02) PN.lamparina(ctx, lx, ly + 50, acende, S.t); }
+        CN.esteira(ctx, x0, yb - 4, 1.4, H('#f2d9c4'), tint);
+        return;
       }
-      if (Math.abs(x0) > 2200) return;
-      CN.caba(ctx, x0, yG(X_G) + 4, 1.0, { tint, w: 420, h: 230, t: S.t });
-      const acende = smooth(tAmanhecer - 0.5, tAmanhecer + 2, tl);
-      for (let i = 0; i < 3; i++) { const lx = x0 - 150 + i * 150; ctx.strokeStyle = css(tint(H('#c9b29c'))); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lx, yG(X_G) - 226); ctx.lineTo(lx, yG(X_G) - 170); ctx.stroke(); if (acende > 0.02) PN.lamparina(ctx, lx, yG(X_G) - 160, 1.2 * acende, S.t); }
-      const yb = yG(X_G) + 20, toca = smooth(tFieis - 2, tFieis + 1, tl);
-      CN.esteira(ctx, x0, yb - 6, 1.6, H('#f2d9c4'), tint);
-      musico(ctx, S, x0 - 140, yb, 1.0, { tipo: 'pai', cor: TUN[5], inst: 'harpa', toca, ph: 0.6, olhar: pulso(tPresenca, 1, 5, tl) });
-      PN.pessoa(ctx, x0 - 20, yb, 1.0, { tipo: 'mae', dir: 1, sentado: 1, veu: true, maos: pulso(tPresenca, 1, 5, tl), inclina: 0.05 * Math.sin(S.t * 1.6), olhar: 0.5 * pulso(tPresenca, 1, 5, tl), t: S.t });
-      PN.pessoa(ctx, x0 + 80, yb + 6, 0.9, { tipo: 'menina', dir: -1, sentado: 1, bracos: 0.5 + 0.4 * Math.sin(S.t * 2), t: S.t });
-      musico(ctx, S, x0 + 170, yb + 4, 0.9, { tipo: 'menino', inst: 'tambor', toca, ph: 2.4, dir: -1 });
-      const pr = pulso(tPresenca, 1.2, 5, tl); if (pr > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; feixe(ctx, x0 + 80, -80, x0, yb - 120, 40, 260, 0.16 * pr); ctx.restore(); }
+      const pr = pulso(tPresenca, 1, 5, tl);
+      musico(ctx, S, x0 - 120, yb, PS, { tipo: 'pai', cor: TUN[5], inst: 'harpa', toca, ph: 0.6, olhar: pr });
+      PN.pessoa(ctx, x0 - 20, yb, PS, { tipo: 'mae', dir: 1, sentado: 1, veu: true, maos: pr, inclina: 0.04 * Math.sin(S.t * 1.2), olhar: 0.5 * pr, t: S.t });
+      PN.pessoa(ctx, x0 + 70, yb + 4, PS, { tipo: 'menina', dir: -1, sentado: 1, bracos: 0.4 + 0.3 * Math.sin(S.t * 1.4), t: S.t });
+      musico(ctx, S, x0 + 150, yb + 4, PS, { tipo: 'menino', inst: 'tambor', toca, ph: 2.4, dir: -1 });
+      const pb = pulso(tPresenca, 1.2, 5, tl); if (pb > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; feixe(ctx, x0 + 80, -80, x0, yb - 110, 40, 240, 0.16 * pb); ctx.restore(); }
     }
 
     // ---------------------------------------------------------------- H. a fogueira na noite: músicos, pares e a avó revestida
-    function lugarH(ctx, S, c, tint, tl) {
+    function lugarH(ctx, S, c, tint, tl, k) {
       const x0 = X_H - c; if (!visivel(x0, 1300)) return;
-      // o muro do pátio e o cordão de lamparinas
-      { const yw = yG(X_H) - 30, hw = 130;
+      if (k === 0) {
+        const yw = yG(X_H) - 10, hw = 120;
         ctx.fillStyle = css(tint(H('#efe2d2'))); ctx.fillRect(x0 - 760, yw - hw, 1520, hw);
         ctx.fillStyle = css(tint(H('#e6d6c8'))); ctx.fillRect(x0 - 770, yw - hw - 12, 1540, 14);
         ctx.strokeStyle = css(tint(H('#dccbbd')), 0.8); ctx.lineWidth = 1.5;
-        for (let r = 0; r < 4; r++) { const y = yw - hw + 8 + r * 32; ctx.beginPath(); ctx.moveTo(x0 - 760, y); ctx.lineTo(x0 + 760, y); ctx.stroke(); for (let k = 0; k < 24; k++) { const x = x0 - 760 + k * 66 + (r % 2) * 33; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke(); } }
-        PN.cipreste(ctx, x0 - 700, yw - hw, 0.8); PN.cipreste(ctx, x0 + 690, yw - hw, 0.9); PN.palmeira(ctx, x0 + 560, yw - hw + 10, 0.9, { t: S.t }); }
-      ctx.strokeStyle = css(tint(H('#c9b29c')), 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 - 700, yG(X_H) - 230); ctx.quadraticCurveTo(x0, yG(X_H) - 150, x0 + 700, yG(X_H) - 230); ctx.stroke();
-      for (let k = 0; k < 9; k++) { const u = k / 8, lx = lerp(x0 - 700, x0 + 700, u), ly = lerp(yG(X_H) - 230, yG(X_H) - 230, u) + 80 * 4 * u * (1 - u) * 0.98 - 4; PN.lamparina(ctx, lx, ly + 18, 0.9, S.t + k); }
-      CN.fogueira(ctx, x0 + 60, yG(X_H) + 30, 1.0, S.t, 1);
-      const toca = smooth(tNome - 3, tNome, tl), forte = 0.6 + 0.4 * smooth(tTambor - 1, tTambor + 1, tl);
-      musico(ctx, S, x0 - 470, yG(X_H - 470) + 10, 1.0, { tipo: 'pai', inst: 'harpa', toca, ph: 0.2, cor: TUN[3] });
-      musico(ctx, S, x0 - 350, yG(X_H - 350) + 10, 1.0, { tipo: 'x', inst: 'flauta', toca, ph: 0.7, cor: TUN[0] });
-      for (let i = 0; i < 4; i++) {
-        const X = X_H + 370 + i * 115, giro = S.t * (1.1 + 0.2 * i) * smooth(tNome - 1, tNome + 1, tl);
-        dancante(ctx, S, X - c, yG(X) + 18 + (i % 2) * 10, 1.0, { tipo: i % 2 ? 'mae' : 'x', veu: i % 2 === 1, cor: TUN[(i * 3 + 2) % 8], dir: -1, en: toca, giro, ph: i, tamb: i % 2 === 1, tint });
+        for (let r = 0; r < 4; r++) { const y = yw - hw + 6 + r * 29; ctx.beginPath(); ctx.moveTo(x0 - 760, y); ctx.lineTo(x0 + 760, y); ctx.stroke(); for (let q = 0; q < 24; q++) { const x = x0 - 760 + q * 66 + (r % 2) * 33; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 29); ctx.stroke(); } }
+        PN.cipreste(ctx, x0 - 700, yw - hw, 0.8); PN.cipreste(ctx, x0 + 690, yw - hw, 0.9); PN.palmeira(ctx, x0 + 560, yw - hw + 10, 0.9, { t: S.t });
+        ctx.strokeStyle = css(tint(H('#c9b29c')), 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 - 700, yw - 200); ctx.quadraticCurveTo(x0, yw - 120, x0 + 700, yw - 200); ctx.stroke();
+        for (let q = 0; q < 9; q++) { const u = q / 8, lx = lerp(x0 - 700, x0 + 700, u), ly = yw - 200 + 80 * 4 * u * (1 - u) * 0.5; PN.lamparina(ctx, lx, ly + 14, 0.8, S.t + q); }
+        CN.fogueira(ctx, x0 + 60, yG(X_H) + 40, 0.85, S.t, 1);
+        return;
       }
-      for (let i = 0; i < 2; i++) dancante(ctx, S, x0 + 170 + i * 95, yG(X_H) + 52, 0.82, { tipo: i ? 'menina' : 'menino', dir: 1, en: toca * forte, giro: S.t * 1.5 + i, ph: 2 + i });
+      const toca = smooth(tNome - 3, tNome, tl);
+      musico(ctx, S, x0 - 470, yG(X_H - 470) + 20, PS, { tipo: 'pai', inst: 'harpa', toca, ph: 0.2, cor: TUN[3] });
+      musico(ctx, S, x0 - 370, yG(X_H - 370) + 20, PS, { tipo: 'x', inst: 'flauta', toca, ph: 0.7, cor: TUN[0] });
+      for (let i = 0; i < 4; i++) {
+        const X = X_H + 300 + i * 95;
+        dancante(ctx, S, X - c, yG(X) + 28 + (i % 2) * 10, PS, { tipo: i % 2 ? 'mae' : 'x', veu: i % 2 === 1, cor: TUN[(i * 3 + 2) % 8], dir: -1, en: toca, vira: 3.8 + 0.6 * i, ph: i, tamb: i % 2 === 1, tint });
+      }
+      for (let i = 0; i < 2; i++) dancante(ctx, S, x0 + 180 + i * 85, yG(X_H) + 60, PS, { tipo: i ? 'menina' : 'menino', dir: 1, en: toca, vira: 4.4 + i, ph: 2 + i });
       // a avó humilde, sentada junto ao muro, recebe o manto de luz
-      const xv = x0 - 190, yv = yG(X_H - 190) + 4, ad = smooth(tAdorna, tAdorna + 2.5, tl);
-      revestir(ctx, S, xv, yv, win(tAdorna - 0.5, tAdorna + 1, tAdorna + 6, tAdorna + 10, tl), 110);
-      PN.pessoa(ctx, xv, yv, 1.0, { tipo: 'x', cor: ml(H('#d8d0c8'), H('#fff5e0'), ad), veu: true, manto: ml(H('#e2dacb'), H('#fffaf0'), ad), dir: 1, sentado: 1, maos: 1 - ad, bracos: ad * 0.6, olhar: ad, t: S.t });
-      CN.guirlanda(ctx, xv, yv - 96, 18, ad, S.t);
+      const xv = x0 - 200, yv = yG(X_H - 200) + 18, ad = smooth(tAdorna, tAdorna + 2.5, tl);
+      revestir(ctx, S, xv, yv, win(tAdorna - 0.5, tAdorna + 1, tAdorna + 6, tAdorna + 10, tl), 100);
+      PN.pessoa(ctx, xv, yv, PS, { tipo: 'x', cor: ml(H('#d8d0c8'), H('#fff5e0'), ad), veu: true, manto: ml(H('#e2dacb'), H('#fffaf0'), ad), dir: 1, sentado: 1, maos: 1 - ad, bracos: ad * 0.6, olhar: ad, t: S.t });
+      CN.guirlanda(ctx, xv, yv + cabY(1) * PS, 14, ad, S.t);
     }
 
     // ---------------------------------------------------------------- I. os terraços à noite: cantam deitados nas esteiras
-    function lugarI(ctx, S, c, tint, tl) {
+    const TET = [[-520, 250, 150, -1], [-140, 300, 135, 1], [300, 280, 155, 1], [640, 220, 140, -1]];
+    function lugarI(ctx, S, c, tint, tl, k) {
       const x0 = X_I - c; if (!visivel(x0, 1400)) return;
-      const tet = [[-520, 270, 150, -1], [-120, 340, 120, 1], [340, 300, 160, 1], [720, 240, 130, -1]];
-      for (const [dx, w, h] of tet) AO.casinha(ctx, x0 + dx, yG(X_I + dx), 1.0, { w, h, tint, cor: H('#f3e6da'), luz: 0.9 });
       const ent = smooth(tExultem - 2, tExultem + 1, tl), deita = smooth(tLeitos - 0.5, tLeitos + 1.8, tl), voz = smooth(tGarganta - 1, tGarganta + 1, tl);
-      tet.forEach(([dx, w, h, d], i) => {
-        const xr = x0 + dx, yr = yG(X_I + dx) - h;
-        ctx.fillStyle = css(tint(H('#efe2d2'))); ctx.fillRect(xr - w / 2, yr - 14, w, 14);
-        CN.esteira(ctx, xr, yr - 4, w / 220, [H('#f2d9c4'), H('#e3d6f2'), H('#d6ecdf'), H('#f6dcc8')][i], tint);
-        PN.lamparina(ctx, xr + d * (w / 2 - 24), yr - 14, 1.0, S.t + i);
-        if (i === 0) { BS.dormindo(ctx, xr - 30, yr - 10, 1.0, { dir: 1, t: S.t, cor: H('#f6c8d6'), menor: true, alfa: deita }); PN.pessoa(ctx, xr + 50, yr - 8, 0.95, { tipo: 'mae', veu: true, dir: -1, sentado: 1, maos: 0.6, inclina: 0.06 * Math.sin(S.t * 1.2), olhar: 0.6 * voz, t: S.t, alfa: ent }); }
-        if (i === 1) musico(ctx, S, xr - 40, yr - 8, 0.95, { tipo: 'pai', inst: 'harpa', toca: ent * (0.5 + 0.5 * voz), ph: 0.4, cor: TUN[5], olhar: 0.5 * voz, nNotas: 3 + Math.round(2 * voz) });
-        if (i === 1) { BS.dormindo(ctx, xr + 70, yr - 10, 0.9, { dir: -1, t: S.t + 2, cor: H('#c8d6f6'), menor: true, alfa: deita }); }
-        if (i === 2) { PN.pessoa(ctx, xr - 60, yr - 8, 0.95, { tipo: 'x', cor: TUN[2], dir: 1, sentado: 1, bracos: voz * (0.6 + 0.3 * Math.sin(S.t * 1.4)), olhar: 0.7, t: S.t, alfa: ent }); PN.pessoa(ctx, xr + 40, yr - 8, 0.95, { tipo: 'x', cor: TUN[4], veu: true, dir: -1, sentado: 1, maos: 1 - voz, bracos: voz * 0.7, olhar: 0.7, t: S.t, alfa: ent }); }
-        if (i === 3) { BS.dormindo(ctx, xr, yr - 10, 1.0, { dir: -1, t: S.t + 1, cor: H('#f9e1a0'), alfa: deita }); }
+      if (k === 0) {
+        for (const [dx, w, h] of TET) PN.casa(ctx, x0 + dx, yG(X_I + dx), CASA, { w, h, cor: H('#f3e6da'), luz: 0.9, t: S.t, escada: dx === 300 });
+        TET.forEach(([dx, w, h, d], i) => { const xr = x0 + dx, yr = tetoY(X_I + dx, h); CN.esteira(ctx, xr, yr - 2, w * CASA / 230, [H('#f2d9c4'), H('#e3d6f2'), H('#d6ecdf'), H('#f6dcc8')][i], tint); PN.lamparina(ctx, xr + d * (w * CASA / 2 - 24), yr - 4, 0.9, S.t + i); });
+        const ec = clamp((tl - tExultem - 0.3) / 1.6);                                  // estrela cadente
+        if (ec > 0 && ec < 1) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sx = 1500 - 900 * ec, sy = 140 + 260 * ec; const g = ctx.createLinearGradient(sx, sy, sx + 220, sy - 70); g.addColorStop(0, css(K.luz, 0.9 * Math.sin(Math.PI * ec))); g.addColorStop(1, css(K.luz, 0)); ctx.strokeStyle = g; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 220, sy - 70); ctx.stroke(); ctx.restore(); }
+        return;
+      }
+      TET.forEach(([dx, w, h], i) => {
+        const xr = x0 + dx, yr = tetoY(X_I + dx, h);
+        if (i === 0) { BS.dormindo(ctx, xr - 30, yr - 4, 0.66, { dir: 1, t: S.t, cor: H('#f6c8d6'), menor: true, alfa: deita }); PN.pessoa(ctx, xr + 60, yr - 2, PS, { tipo: 'mae', veu: true, dir: -1, sentado: 1, maos: 0.6, inclina: 0.04 * Math.sin(S.t * 1.0), olhar: 0.6 * voz, t: S.t, alfa: ent }); }
+        if (i === 1) { musico(ctx, S, xr - 50, yr - 2, PS, { tipo: 'pai', inst: 'harpa', toca: ent * (0.5 + 0.5 * voz), ph: 0.4, cor: TUN[5], olhar: 0.5 * voz }); BS.dormindo(ctx, xr + 70, yr - 4, 0.6, { dir: -1, t: S.t + 2, cor: H('#c8d6f6'), menor: true, alfa: deita }); }
+        if (i === 2) { PN.pessoa(ctx, xr - 60, yr - 2, PS, { tipo: 'x', cor: TUN[2], dir: 1, sentado: 1, bracos: voz * (0.6 + 0.2 * Math.sin(S.t * 1.0)), olhar: 0.7, t: S.t, alfa: ent }); PN.pessoa(ctx, xr + 40, yr - 2, PS, { tipo: 'x', cor: TUN[4], veu: true, dir: -1, sentado: 1, maos: 1 - voz, bracos: voz * 0.7, olhar: 0.7, t: S.t, alfa: ent }); }
+        if (i === 3) BS.dormindo(ctx, xr, yr - 4, 0.66, { dir: -1, t: S.t + 1, cor: H('#f9e1a0'), alfa: deita });
       });
-      // estrela cadente e vaga-lumes
-      const ec = clamp((tl - tExultem - 0.3) / 1.6);
-      if (ec > 0 && ec < 1) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sx = 1500 - 900 * ec, sy = 140 + 260 * ec; const g = ctx.createLinearGradient(sx, sy, sx + 220, sy - 70); g.addColorStop(0, css(K.luz, 0.9 * Math.sin(Math.PI * ec))); g.addColorStop(1, css(K.luz, 0)); ctx.strokeStyle = g; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 220, sy - 70); ctx.stroke(); ctx.restore(); }
       vagalumes(ctx, S, smooth(tHalelu[2] - 2, tHalelu[2] + 1, tl) * (1 - smooth(tNunca + 4, tFlorescer + 2, tl)), 0, W, 640, 980);
     }
 
     // ---------------------------------------------------------------- J. o amendoal que floresce na madrugada
-    function lugarJ(ctx, S, c, tint, tl) {
+    function lugarJ(ctx, S, c, tint, tl, k) {
       const x0 = X_J - c; if (!visivel(x0, 1400)) return;
       const flo = smooth(tFlorescer, tFlorescer + 4, tl);
-      for (const [dx, s] of [[-600, 0.6], [-280, 0.7], [300, 0.66], [700, 0.58]]) AO.arvoreEstacoes(ctx, x0 + dx, yG(X_J + dx) + 4, s, { est: 3 + flo, t: S.t, tint, cresce: 1 });
-      for (let i = 0; i < 18; i++) { const X = X_J - 700 + i * 80, ab = smooth(tFlorescer + 0.6 + i * 0.1, tFlorescer + 2.5 + i * 0.1, tl); AO.flor(ctx, X - c, yG(X) + 26 + 18 * hash1(i), 0.9, ab, [K.rosa, H('#fff1d6'), K.lilas][i % 3], S.t, tint); }
-      // o velho humilde sob a amendoeira, com o cajado: as pétalas caem sobre ele e ele se alegra
-      const xv = x0 - 120, yv = yG(X_J - 120) + 18, al = smooth(tHumildes, tHumildes + 2, tl);
-      ctx.strokeStyle = css(tint(H('#bf9474'))); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(xv + 46, yv); ctx.lineTo(xv + 56 + 40 * al, yv - 170 - 30 * al); ctx.stroke();
-      PN.pessoa(ctx, xv, yv, 1.0, { tipo: 'pai', cor: ml(H('#d6d0c4'), H('#fff5e0'), al), dir: 1, sentado: 1 - al, bracos: al * (0.6 + 0.2 * Math.sin(S.t * 1.5)), olhar: al, t: S.t });
-      CN.guirlanda(ctx, xv, yv - 182, 20, al, S.t);
-      revestir(ctx, S, xv, yv, win(tHumildes - 0.5, tHumildes + 1, tHumildes + 5, tHumildes + 9, tl), 150);
-      // a família que passa colhendo flores
-      dancante(ctx, S, x0 + 470, yG(X_J + 470) + 22, 1.0, { tipo: 'mae', veu: true, dir: -1, en: flo, pula: 0.2, ph: 0.5, cor: TUN[4] });
-      dancante(ctx, S, x0 + 360, yG(X_J + 360) + 30, 0.84, { tipo: 'menina', dir: -1, en: flo, giro: S.t * 1.2, ph: 1.4 });
+      if (k === 0) {
+        for (const [dx, s] of [[-380, 0.6], [-140, 0.7], [300, 0.66], [700, 0.58]]) AO.arvoreEstacoes(ctx, x0 + dx, yG(X_J + dx) + 4, s, { est: 3 + flo, t: S.t, tint, cresce: 1 });
+        for (let i = 0; i < 18; i++) { const X = X_J - 700 + i * 80, ab = smooth(tFlorescer + 0.6 + i * 0.1, tFlorescer + 2.5 + i * 0.1, tl); AO.flor(ctx, X - c, yG(X) + 30 + 18 * hash1(i), 0.9, ab, [K.rosa, H('#fff1d6'), K.lilas][i % 3], S.t, tint); }
+        return;
+      }
+      // o velho humilde, sentado à sombra de uma amendoeira (na frente dela), com o cajado
+      const xv = x0 - 20, yv = yG(X_J - 20) + 30, al = smooth(tHumildes, tHumildes + 2, tl);
+      revestir(ctx, S, xv, yv, win(tHumildes - 0.5, tHumildes + 1, tHumildes + 5, tHumildes + 9, tl), 130);
+      ctx.strokeStyle = css(tint(H('#bf9474'))); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(xv + 34, yv); ctx.lineTo(xv + 40 + 26 * al, yv - 120 - 26 * al); ctx.stroke();
+      PN.pessoa(ctx, xv, yv, PS, { tipo: 'pai', cor: ml(H('#d6d0c4'), H('#fff5e0'), al), dir: 1, sentado: 1 - al, bracos: al * (0.6 + 0.15 * Math.sin(S.t * 1.2)), olhar: al, t: S.t });
+      CN.guirlanda(ctx, xv, yv + cabY(1 - al) * PS, 14, al, S.t);
+      dancante(ctx, S, x0 + 470, yG(X_J + 470) + 30, PS, { tipo: 'mae', veu: true, dir: -1, en: flo, pula: 0.2, ph: 0.5, cor: TUN[4] });
+      dancante(ctx, S, x0 + 380, yG(X_J + 380) + 38, PS, { tipo: 'menina', dir: -1, en: flo, vira: 4.6, ph: 1.4 });
     }
 
     // ---------------------------------------------------------------- K/L. a estrada para Jerusalém, a porta e a praça
@@ -798,12 +819,13 @@
       ctx.fillStyle = css(tint(H('#eadccc'))); ctx.fillRect(cx - 1700, 830, 3400, 60);
       for (let k = 0; k < 60; k++) ctx.fillRect(cx - 1700 + k * 58, 814, 30, 18);
       ctx.strokeStyle = css(tint(H('#d6c6bc')), 0.6); ctx.lineWidth = 1.5; for (let k = 0; k < 60; k++) { ctx.beginPath(); ctx.moveTo(cx - 1680 + k * 58, 846); ctx.lineTo(cx - 1680 + k * 58, 880); ctx.stroke(); }
-      // a praça de pedra
-      if (Math.abs(xL - 960) < 2400) {
-        ctx.fillStyle = css(tint(H('#efe4d6'))); ctx.beginPath(); ctx.moveTo(X_PORTA - c + 60, 900); ctx.lineTo(xL + 1400, 900); ctx.lineTo(xL + 1500, ALT); ctx.lineTo(X_PORTA - c, ALT); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = css(tint(H('#ddd0c2')), 0.7); ctx.lineWidth = 1.5;
-        for (let k = 0; k < 5; k++) { const y = 912 + k * 36; ctx.beginPath(); ctx.moveTo(X_PORTA - c + 40, y); ctx.lineTo(xL + 1450, y); ctx.stroke(); }
-      }
+    }
+    // a praça de pedra diante da cidade (por cima do chão)
+    function praca(ctx, S, c, tint) {
+      const xL = X_L - c; if (Math.abs(xL - 960) > 2400) return;
+      ctx.fillStyle = css(tint(H('#efe4d6'))); ctx.beginPath(); ctx.moveTo(X_PORTA - c + 60, 928); ctx.lineTo(xL + 1400, 928); ctx.lineTo(xL + 1500, ALT + 10); ctx.lineTo(X_PORTA - c, ALT + 10); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = css(tint(H('#ddd0c2')), 0.7); ctx.lineWidth = 1.5;
+      for (let k = 0; k < 4; k++) { const y = 942 + k * 36; ctx.beginPath(); ctx.moveTo(X_PORTA - c + 40, y); ctx.lineTo(xL + 1450, y); ctx.stroke(); }
     }
     function porta(ctx, S, c, tint) {
       const x = X_PORTA - c; if (!visivel(x, 400)) return;
@@ -821,13 +843,13 @@
         if (p.fila !== filaDe) continue;
         const k = rampa(p.tParte, p.tChega, tl, 1.2), X = lerp(p.X0, p.Xf, k), x = X - c; if (!visivel(x, 150)) continue;
         const andando = k > 0.001 && k < 0.999, festa = smooth(tFinalDanca, tFinalDanca + 3, tl) * (1 - smooth(tUltimo - 1, tUltimo + 2, tl));
-        const y = 930 + p.fila * 34, s = 0.9 + p.fila * 0.07;
+        const y = 968 + p.fila * 30, s = PS * (1.08 + p.fila * 0.08), cri = p.tipo === 'menino' || p.tipo === 'menina';
         if (andando) {
-          PN.pessoa(ctx, x, y, s, { tipo: p.tipo, cor: p.cor, veu: p.tipo === 'mae', dir: 1, andar: 1, fase: X / (p.tipo === 'menino' || p.tipo === 'menina' ? 9 : 15), t: S.t, maoAlvo: p.ramo ? [44, -200] : undefined });
+          PN.pessoa(ctx, x, y, s, { tipo: p.tipo, cor: p.cor, veu: p.tipo === 'mae', dir: 1, andar: 1, fase: passo(X, s, cri), t: S.t, maoAlvo: p.ramo ? [44, -200] : undefined });
           if (p.ramo) ramo(ctx, x + 44 * s, y - 200 * s, s, tint, S.t + p.ph);
         } else {
           const levanta = smooth(tShiru[4], tShiru[4] + 2, tl) * (1 - festa) + smooth(tHalelu[6], tHalelu[6] + 2, tl);
-          dancante(ctx, S, x, y, s, { tipo: p.tipo, cor: p.cor, veu: p.tipo === 'mae', dir: X < X_L ? 1 : -1, en: Math.max(festa, 0.35), giro: festa * (S.t * 1.2 + p.ph) * (p.Xf % 3 < 1 ? 1 : 0), ph: p.ph, tamb: p.tamb, bracos: Math.max(clamp(levanta), festa * 0.6), olhar: Math.max(0.5, levanta), pula: festa, tint });
+          dancante(ctx, S, x, y, s, { tipo: p.tipo, cor: p.cor, veu: p.tipo === 'mae', dir: X < X_L ? 1 : -1, en: Math.max(festa, 0.35), vira: festa > 0.5 && p.Xf % 3 < 1 ? 4 + 2 * hash1(p.ph) : 0, ph: p.ph, tamb: p.tamb, bracos: Math.max(clamp(levanta), festa * 0.6), olhar: Math.max(0.5, levanta), pula: festa, tint });
         }
       }
     }
@@ -843,7 +865,7 @@
       for (let i = 0; i < 14; i++) {
         const X = X_K - 1500 + i * 210 + 30 * (tl - tShiru[3]), x = X - c * 0.22 - (X_K - X_K * 0.22) + 0 ;
         const xs = mod(x + i * 40, W + 400) - 200, y = 742 - 46 * Math.sin((xs + c * 0.22) * 0.0016 + 2) - 20 * Math.sin((xs + c * 0.22) * 0.0049) + 6;
-        PN.pessoa(ctx, xs, y, 0.22, { tipo: 'x', cor: TUN[i % 8], dir: 1, andar: 1, fase: (xs + c * 0.22) / 4, t: S.t, alfa: a });
+        PN.pessoa(ctx, xs, y, 0.22, { tipo: 'x', cor: TUN[i % 8], dir: 1, andar: 1, fase: passo(xs + c * 0.22, 0.22, false), t: S.t, alfa: a });
       }
     }
 
@@ -865,6 +887,7 @@
 
     // ================================================================ o quadro
     const tFinalDanca = tShiru[5] + 6, tUltimo = tHalelu[6];
+    const LUGARES = [lugarA, lugarB, lugarC, lugarD, lugarE, lugarF, lugarG, lugarH, lugarI, lugarJ];
     function desenhar(ctx, S) {
       const tl = S.tl, c = cam(tl);
       S.vazio = 0; S.storm = 0; S.hora = hora(tl); S.ceu = ceuDe(S, S.hora); S.noite = noiteF(S.hora);
@@ -881,10 +904,10 @@
       cidade(ctx, S, c, tint, tl);
       coroaFinal(ctx, S, c, tl);
       chao(ctx, S, c, tint);
-      lugarA(ctx, S, c, tint, tl); lugarB(ctx, S, c, tint, tl); lugarC(ctx, S, c, tint, tl); lugarD(ctx, S, c, tint, tl); lugarE(ctx, S, c, tint, tl);
-      lugarF(ctx, S, c, tint, tl); lugarG(ctx, S, c, tint, tl); lugarH(ctx, S, c, tint, tl); lugarI(ctx, S, c, tint, tl); lugarJ(ctx, S, c, tint, tl);
+      praca(ctx, S, c, tint);
+      // primeiro o cenário de todos os lugares, depois todas as pessoas: ninguém fica atrás de casa ou árvore vizinha
+      for (let k = 0; k < 2; k++) for (const lugar of LUGARES) lugar(ctx, S, c, tint, tl, k);
       if (Math.abs(X_L - c - 960) < 3600) {
-        if (Math.abs(X_PORTA - c - 960) < W + 600) { const xp = X_PORTA - c; ctx.fillStyle = css(tint(H('#efe4d6'))); ctx.fillRect(xp - 160, 980, 320, ALT); }
         povo(ctx, S, c, tint, tl, 0); povo(ctx, S, c, tint, tl, 1); porta(ctx, S, c, tint); povo(ctx, S, c, tint, tl, 2);
       }
       fita(ctx, S, tl);

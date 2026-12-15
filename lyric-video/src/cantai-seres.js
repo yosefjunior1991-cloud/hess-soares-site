@@ -28,7 +28,7 @@
     // cordas
     for (let i = 0; i < 7; i++) {
       const u = i / 6, x0 = lerp(-18, 18, u), x1 = lerp(-36, 34, u), y1 = lerp(-117, -111, u);
-      const vib = toca * 2.2 * Math.sin(t * 40 + i * 1.7) * (0.5 + 0.5 * Math.sin(t * 3 + i));
+      const vib = toca * 0.9 * Math.sin(t * 6 + i * 1.7) * (0.5 + 0.5 * Math.sin(t * 1.3 + i));
       ctx.strokeStyle = css(ml(tint(H('#fff4dc')), K.luzOuro, toca * 0.5), 0.9); ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(x0, -30); ctx.quadraticCurveTo((x0 + x1) / 2 + vib, (-30 + y1) / 2, x1, y1); ctx.stroke();
     }
